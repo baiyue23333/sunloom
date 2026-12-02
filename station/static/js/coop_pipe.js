@@ -6,10 +6,12 @@
     a: 'A · 快速混绘：同框出板 + SDPose 骨架门禁（快且擅长坐靠强交互）',
     b: '旧 B · 双画原型：光影定板 → 1.5× 扩幅 → 2×2 切片（对照基线）',
     b_char: 'B · 绑骨/空景(V1.5)：平光动作卡 + 结构空景全图同生 + 1.5×/2×2 协同精修',
-    b_lens: '新 B · 镜头优先(推荐)：镜头一体母板 → 景深保护 + 朝向感知原位精修 → 朝向门控修脸',
+    b_lens: '新 B · 镜头优先(稳态对照)：镜头一体母板 → 景深保护 + 朝向感知原位精修 → 朝向门控修脸',
+    the_final: '终极版(the_final)：纯环境画师出板 → 2D轻骨含头向 + 人物画师热插拔定型脸身 → 风格同步精瞳',
   };
   const norm = v => (v === 'b_char' || v === 'char_first') ? 'b_char'
-    : ((v === 'b_lens' || v === 'lens') ? 'b_lens' : ((v === 'b' || v === 'm1') ? 'b' : 'a'));
+    : ((v === 'the_final' || v === 'final') ? 'the_final'
+      : ((v === 'b_lens' || v === 'lens') ? 'b_lens' : ((v === 'b' || v === 'm1') ? 'b' : 'a')));
   const famOf = v => (v === 'a' ? 'a' : 'b');
   const sel = () => document.getElementById('coop-pipeline');
   const vsel = () => document.getElementById('coop-b-variant');
@@ -45,7 +47,7 @@
     const s = sel();
     const nv = norm(String(v || 'a').toLowerCase());
     if (!s) return;
-    if (nv === 'b_char' || nv === 'b_lens') {
+    if (nv === 'b_char' || nv === 'b_lens' || nv === 'the_final') {
       const bv = vsel();
       if (bv) bv.value = nv;
       s.value = 'b';

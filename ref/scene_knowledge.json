@@ -1,0 +1,1382 @@
+{
+  "version": 1,
+  "scenes": {
+    "@SET_THEATER": {
+      "keywords": [
+        "concert hall auditorium",
+        "crimson velvet seats",
+        "proscenium arch",
+        "velvet auditorium"
+      ],
+      "safety": [
+        "perform_stage",
+        "formal_quiet"
+      ],
+      "zones": {
+        "perform": "standing upfront on the warm lit raised hardwood stage apron in a relaxed contrapposto stance, angled gracefully in warm stage light",
+        "piano": "seated comfortably at the grand piano upfront on the raised wooden theater stage under warm stage lighting",
+        "seated": "seated neatly in one wide cushioned crimson velvet auditorium seat with generous legroom",
+        "default": "standing along the broad red-carpeted auditorium aisle beside widely spaced velvet seats",
+        "lean": "leaning lightly beside the gilded theater box railing overlooking the warm crimson velvet auditorium"
+      },
+      "stage_scene": "on the raised hardwood stage apron of a grand crimson velvet theater, smoothly diffused warm spotlight beam illuminating parted crimson velvet curtains and warm gilded theater box railings pulled close behind in shallow compressed depth, glowing brass footlights along the stage rim, soft out-of-focus crimson velvet seats below"
+    },
+    "@SET_TRAIN_CROSSING": {
+      "keywords": [
+        "railway level crossing",
+        "crossing barrier gates",
+        "crossing barrier gate",
+        "crossing gate arm",
+        "steel train tracks on crushed ballast",
+        "diagonal steel train tracks"
+      ],
+      "safety": [
+        "traffic"
+      ],
+      "zones": {
+        "default": "standing on the open asphalt roadside pavement in front of the crossing stop line, well clear of the lowered crossing gate arm and background steel tracks",
+        "lean": "pausing with one hand near the roadside guardrail well clear of the lowered crossing gate, looking sideways down the tracks"
+      },
+      "no_chair": true
+    },
+    "@SET_SHIBUYA_CROSSING": {
+      "keywords": [
+        "shibuya scramble crossing",
+        "zebra crosswalks",
+        "hachiko plaza"
+      ],
+      "safety": [
+        "traffic"
+      ],
+      "zones": {
+        "walk": "walking steadily across the painted white zebra crosswalk stripes with open traffic clearance",
+        "default": "waiting calmly behind the stainless pedestrian guardrail on the paved sidewalk corner",
+        "lean": "leaning casually against the stainless pedestrian guardrail on the paved sidewalk corner, looking across the busy scramble crossing"
+      },
+      "no_chair": true
+    },
+    "@SET_STATION": {
+      "keywords": [
+        "japanese railway station platform",
+        "suburban railway station platform",
+        "commuter train stopped beside the concrete platform"
+      ],
+      "safety": [
+        "traffic"
+      ],
+      "zones": {
+        "seated": "seated cleanly on the wooden platform waiting bench well back from the platform edge",
+        "default": "waiting naturally behind the yellow tactile safety strip on the railway station platform angled slightly down the tracks",
+        "lean": "leaning lightly against a painted steel platform canopy pillar well back from the yellow tactile line, looking down the railway tracks"
+      }
+    },
+    "@SET_METRO_PLATFORM": {
+      "keywords": [
+        "underground metro station platform",
+        "glass half-height screen doors",
+        "subterranean metro station platform",
+        "glass platform screen doors"
+      ],
+      "safety": [
+        "traffic"
+      ],
+      "zones": {
+        "seated": "seated on the steel waiting bench beside the tiled metro pillar well clear of screen doors",
+        "default": "waiting calmly behind the yellow safety strip on the metro platform angled toward the glass screen doors",
+        "lean": "leaning casually against a tiled underground metro pillar well clear of the glass screen doors, glancing down the tunnel"
+      }
+    },
+    "@SET_CITY_STREET": {
+      "keywords": [
+        "city street",
+        "city shopping street",
+        "narrow-frontage storefronts",
+        "pedestrian sidewalk"
+      ],
+      "safety": [
+        "traffic"
+      ],
+      "zones": {
+        "default": "walking casually along the paved city shopping street walkway angled naturally with the storefront line",
+        "lean": "leaning casually near a sunlit storefront window frame along the pedestrian sidewalk, looking sideways down the shopping street",
+        "seated": "seated casually on a low stone storefront step beside a potted street planter, watching the sunlit sidewalk"
+      },
+      "no_chair": true
+    },
+    "@SET_UNDERPASS": {
+      "keywords": [
+        "concrete pedestrian underpass",
+        "underpass tunnel"
+      ],
+      "safety": [
+        "traffic"
+      ],
+      "zones": {
+        "default": "standing cleanly on the dry pedestrian walkway inside the concrete underpass",
+        "lean": "leaning casually with one shoulder against the tiled pedestrian underpass wall beside a glowing light strip, looking toward the bright exit"
+      },
+      "no_chair": true
+    },
+    "@SET_SUBWAY": {
+      "keywords": [
+        "urban subway passenger car",
+        "brushed stainless vertical grab poles"
+      ],
+      "safety": [
+        "narrow"
+      ],
+      "zones": {
+        "seated": "seated cleanly on the upholstered side bench below the subway car window",
+        "default": "standing steadily in the central subway aisle angled slightly toward the side window and overhead grab straps"
+      }
+    },
+    "@SET_TRAM": {
+      "keywords": [
+        "streetcar tram",
+        "varnished mahogany bench seats",
+        "vintage wooden tram carriage",
+        "ribbed oak aisle slats"
+      ],
+      "safety": [
+        "narrow"
+      ],
+      "zones": {
+        "seated": "seated calmly on the varnished wooden tram bench beside the tall brass window",
+        "default": "standing comfortably in the wooden tram aisle angled slightly toward the timber-sash side window"
+      }
+    },
+    "@SET_ELEVATOR": {
+      "keywords": [
+        "elevator",
+        "mirrored steel lift"
+      ],
+      "safety": [
+        "narrow"
+      ],
+      "zones": {
+        "default": "standing naturally centered inside the elevator car clear of the sliding doors"
+      }
+    },
+    "@SET_STADIUM": {
+      "keywords": [
+        "sports stadium bowl",
+        "concrete spectator stands",
+        "red athletics track",
+        "athletics stadium bowl",
+        "terracotta running track"
+      ],
+      "safety": [],
+      "zones": {
+        "walk": "standing on the curved red athletics track apron beside the open green turf pitch",
+        "default": "standing near the front aluminum apron rail in front of the spaced stadium terraces"
+      }
+    },
+    "@SET_CATHEDRAL": {
+      "keywords": [
+        "gothic stone cathedral nave",
+        "stained-glass lancet windows",
+        "carved oak pews"
+      ],
+      "safety": [
+        "formal_quiet"
+      ],
+      "zones": {
+        "seated": "seated quietly in a spaced carved oak pew facing the stained-glass apse",
+        "default": "standing reverently along the broad central stone walkway between widely spaced oak pews"
+      }
+    },
+    "@SET_TEMPLE": {
+      "keywords": [
+        "timber buddhist temple hall",
+        "red-lacquer pillars",
+        "wooden buddhist temple hall",
+        "offering chest"
+      ],
+      "safety": [
+        "formal_quiet"
+      ],
+      "zones": {
+        "default": "standing calmly on the worn timber temple hall floor clear of the offering rail"
+      }
+    },
+    "@SET_MUSEUM": {
+      "keywords": [
+        "contemporary art museum gallery",
+        "matte plaster wall"
+      ],
+      "safety": [
+        "formal_quiet"
+      ],
+      "zones": {
+        "default": "standing quietly on the polished gallery floor angled naturally toward a framed wall artwork",
+        "lean": "pausing beside a glass display case rail in the quiet museum hall, leaning slightly forward to examine an artifact"
+      }
+    },
+    "@SET_MUSEUM_ATRIUM": {
+      "keywords": [
+        "museum atrium",
+        "glass skylight hall",
+        "neoclassical museum rotunda hall",
+        "ribbed glass dome"
+      ],
+      "safety": [
+        "formal_quiet"
+      ],
+      "zones": {
+        "default": "standing in the open sunlit stone atrium walkway gazing across the colonnades and dome light"
+      }
+    },
+    "@SET_CLASSROOM": {
+      "keywords": [
+        "japanese high-school classroom",
+        "green slate chalkboard",
+        "student desks"
+      ],
+      "safety": [],
+      "zones": {
+        "seated": "seated neatly at a spaced wooden student desk beside the sunlit window aisle",
+        "default": "standing comfortably in the clear parquet walkway beside the window-side student desks",
+        "lean": "leaning casually against the sunlit classroom window sill overlooking the courtyard, chin resting lightly near one hand"
+      }
+    },
+    "@SET_CAFETERIA": {
+      "keywords": [
+        "school cafeteria",
+        "laminate dining tables",
+        "serving counter"
+      ],
+      "safety": [],
+      "zones": {
+        "seated": "seated neatly on a dining bench at a spacious cafeteria table",
+        "default": "standing cleanly in the wide cafeteria aisle beside the dining tables"
+      }
+    },
+    "@SET_CAFE": {
+      "keywords": [
+        "neighborhood cafe",
+        "espresso counter",
+        "bistro tables"
+      ],
+      "safety": [],
+      "zones": {
+        "seated": "seated comfortably at a spaced round bistro table with clear floor space around the chair",
+        "default": "standing casually near the oak espresso counter angled naturally toward the counter display and warm cafe interior",
+        "lean": "leaning gently with one elbow on the sunlit wooden cafe window counter beside a ceramic cup, looking sideways out through the glass"
+      }
+    },
+    "@SET_BOOK_CAFE": {
+      "keywords": [
+        "bookshop cafe",
+        "round wooden cafe tables",
+        "bookshop cafe loft",
+        "marble-topped round tables"
+      ],
+      "safety": [],
+      "zones": {
+        "seated": "seated comfortably at a marble-topped round table beside the walnut bookcases",
+        "default": "standing comfortably beside the wooden cafe table turned naturally toward the shelves and window light",
+        "lean": "leaning gently against the wooden bookcase end-panel with an open book in hand, looking sideways toward the warm cafe lamp"
+      }
+    },
+    "@SET_IZAKAYA": {
+      "keywords": [
+        "izakaya tavern",
+        "hinoki wood bar counter"
+      ],
+      "safety": [
+        "narrow"
+      ],
+      "zones": {
+        "seated": "seated on a wooden oak stool tucked beside the warm hinoki bar counter",
+        "default": "standing casually in the cozy walkway beside the glowing bar counter"
+      }
+    },
+    "@SET_LIBRARY": {
+      "keywords": [
+        "historic library room",
+        "brass banker lamps",
+        "carved oak bookcase",
+        "historic library reading room"
+      ],
+      "safety": [
+        "formal_quiet"
+      ],
+      "zones": {
+        "seated": "seated quietly at the oak reading table beneath the glowing banker lamps",
+        "default": "pausing beside the carved oak bookcase alcove with one hand lightly tracing thick hardcover spines, head turned toward the bookshelf",
+        "lean": "leaning gently against the carved oak bookcase alcove beside the rolling wooden ladder, glancing sideways at thick hardcover volumes"
+      }
+    },
+    "@SET_LIBRARY_HALL": {
+      "keywords": [
+        "multi-tier grand library hall",
+        "soaring walnut bookcase walls",
+        "library atrium hall",
+        "cantilevered mezzanine balconies"
+      ],
+      "safety": [
+        "formal_quiet"
+      ],
+      "zones": {
+        "seated": "seated quietly at a polished library reading table in the grand hall",
+        "default": "standing along the wide grand library hall walkway looking out toward the tiered mezzanine galleries"
+      }
+    },
+    "@SET_BOOKSTORE": {
+      "keywords": [
+        "bookstore",
+        "secondhand bookstore",
+        "wooden display table",
+        "dark wood bookcase"
+      ],
+      "safety": [
+        "narrow"
+      ],
+      "zones": {
+        "default": "pausing beside the low wooden display table, bending slightly forward with eyes lowered to inspect an open art book under the pendant lamp",
+        "lean": "leaning gently against a dark carved wooden bookcase frame while glancing sideways at wide-spaced hardcover spines",
+        "seated": "seated comfortably on a low wooden bookstore step stool beside a display table, looking down at an open art book"
+      }
+    },
+    "@SET_CONVENIENCE": {
+      "keywords": [
+        "convenience store",
+        "japanese convenience store",
+        "snack counter",
+        "beverage cooler"
+      ],
+      "safety": [
+        "narrow"
+      ],
+      "zones": {
+        "default": "standing in the tiled convenience store aisle turned naturally toward the illuminated beverage coolers and snack shelves as if browsing",
+        "lean": "leaning lightly with one elbow resting on the wooden convenience store counter edge, glancing sideways toward the bright entrance glass",
+        "seated": "seated relaxed on a wooden counter stool beside the window bar, one elbow resting lightly on the counter while glancing out at the sunlit street"
+      }
+    },
+    "@SET_ARTROOM": {
+      "keywords": [
+        "lived-in art studio",
+        "a-frame easel",
+        "paint-flecked floorboards"
+      ],
+      "safety": [],
+      "zones": {
+        "paint": "standing beside the tall wooden A-frame easel facing the canvas cleanly",
+        "seated": "seated on the wooden studio stool beside the paint-crowded workbench",
+        "default": "standing on the clear paint-flecked studio floor turned slightly toward the tall wooden easel and natural window light"
+      }
+    },
+    "@SET_PIANO": {
+      "keywords": [
+        "classical music recital room",
+        "concert grand piano"
+      ],
+      "safety": [
+        "perform_stage"
+      ],
+      "zones": {
+        "piano": "seated comfortably on the leather piano bench facing the open grand piano keyboard",
+        "perform": "standing beside the open grand piano curve on the clear honey-oak stage wing",
+        "default": "standing calmly on the wide raised oak recital stage beside the gloss-black grand piano"
+      }
+    },
+    "@SET_KITCHEN": {
+      "keywords": [
+        "home kitchen",
+        "butcher-block wooden counter",
+        "home wooden kitchen",
+        "apron sink"
+      ],
+      "safety": [],
+      "zones": {
+        "default": "standing comfortably on the kitchen floor turned slightly toward the butcher-block counter and bright window",
+        "lean": "leaning casually with her hip against the warm wooden kitchen countertop beside a ceramic mug, looking sideways toward the sunlit window"
+      }
+    },
+    "@SET_OFFICE": {
+      "keywords": [
+        "open-plan office floor",
+        "workstation desk clusters",
+        "open-plan modern office floor",
+        "modular bench desks"
+      ],
+      "safety": [],
+      "zones": {
+        "seated": "seated comfortably in an ergonomic mesh chair at a clean workstation desk",
+        "default": "standing naturally in the carpeted office aisle turned casually toward the desk workstation and glass partition"
+      }
+    },
+    "@SET_BALCONY": {
+      "keywords": [
+        "apartment balcony",
+        "balcony railing"
+      ],
+      "safety": [
+        "railing"
+      ],
+      "zones": {
+        "rail": "standing safely behind the balcony railing leaning gently and looking out",
+        "default": "standing comfortably on the apartment balcony deck turned lightly toward the waist-high railing and open city view",
+        "lean": "leaning both forearms softly on the sunlit apartment balcony railing beside potted plants, looking sideways across the rooftops",
+        "seated": "seated comfortably in a folding wooden balcony chair beside potted herbs, gazing sideways into the afternoon light"
+      },
+      "no_chair": true
+    },
+    "@SET_ROOFTOP": {
+      "keywords": [
+        "school rooftop",
+        "chain-link rooftop fence",
+        "flat urban roof deck",
+        "wooden-stave cylindrical water tank"
+      ],
+      "safety": [
+        "railing"
+      ],
+      "zones": {
+        "rail": "standing safely beside the rooftop safety fence looking out over the skyline",
+        "default": "standing on the flat concrete roof deck inside the parapet fence turned toward the open urban skyline",
+        "lean": "leaning lightly against the chain-link rooftop fence with fingers hooked loosely in the mesh, gazing sideways across the city skyline",
+        "seated": "seated casually on the concrete rooftop parapet bench well inside the safety fence, looking sideways across the sunlit sky"
+      },
+      "no_chair": true
+    },
+    "@SET_ROOFTOP_GARDEN": {
+      "keywords": [
+        "rooftop garden deck",
+        "cedar planter boxes",
+        "urban rooftop garden terrace",
+        "stone paver walkways"
+      ],
+      "safety": [
+        "railing"
+      ],
+      "zones": {
+        "default": "strolling along the stone paver rooftop walkway turned casually toward the raised planter boxes and skyline"
+      }
+    },
+    "@SET_BRIDGE": {
+      "keywords": [
+        "steel truss bridge",
+        "river bridge",
+        "bridge railing",
+        "suspension bridge pedestrian walkway",
+        "catenary main cables"
+      ],
+      "safety": [
+        "railing",
+        "traffic"
+      ],
+      "zones": {
+        "rail": "standing calmly along the pedestrian bridge walkway beside the steel guardrail",
+        "default": "walking casually along the bridge pedestrian walkway turned slightly toward the steel guardrail and river span",
+        "lean": "leaning lightly with forearms on the steel bridge railing, gazing sideways across the shimmering river below",
+        "seated": "seated casually on a low concrete bridge parapet ledge well inside the walkway railing, watching the sunlit water"
+      },
+      "no_chair": true
+    },
+    "@SET_FERRY_DECK": {
+      "keywords": [
+        "coastal passenger ferry",
+        "outer deck",
+        "white steel handrail"
+      ],
+      "safety": [
+        "railing"
+      ],
+      "zones": {
+        "rail": "standing and leaning lightly against the outer white painted steel handrail overlooking open foaming ocean waves",
+        "default": "standing steadily on the open painted steel ferry deck turned slightly toward the outer white railing and sea wake",
+        "lean": "leaning gently with forearms on the painted steel ferry deck rail in the sea breeze, gazing sideways over the foaming wake",
+        "seated": "seated comfortably on a slatted white deck bench facing obliquely toward the open ocean horizon"
+      },
+      "no_chair": true
+    },
+    "@SET_ALLEY": {
+      "keywords": [
+        "city back alley",
+        "galvanized steel dumpsters",
+        "brick apartment buildings",
+        "urban back alley",
+        "drainage grates"
+      ],
+      "safety": [
+        "narrow"
+      ],
+      "zones": {
+        "default": "walking or pausing naturally along the dark asphalt alleyway angled cleanly with the shopfronts",
+        "lean": "leaning relaxed with one shoulder against a warm weathered alleyway wall beside glowing lanterns, glancing down the quiet lane",
+        "seated": "seated casually on a low wooden milk crate tucked beside a doorway along the quiet back alley, looking sideways down the lane"
+      },
+      "no_chair": true
+    },
+    "@SET_AQUARIUM": {
+      "keywords": [
+        "underwater aquarium tunnel",
+        "acrylic glass walls"
+      ],
+      "safety": [],
+      "zones": {
+        "default": "standing naturally along the curved dark walkway inside the glass aquarium tunnel",
+        "lean": "pausing close to the giant glowing acrylic aquarium viewing glass with one hand gently near the cool surface, gazing sideways at drifting fish",
+        "seated": "seated peacefully on a low dark gallery bench facing obliquely toward the glowing blue aquarium tank"
+      },
+      "no_chair": true
+    },
+    "@SET_OBSERVATORY": {
+      "keywords": [
+        "hilltop observatory",
+        "scenic overlook railing",
+        "scenic overlook terrace",
+        "coin-operated spotting scope"
+      ],
+      "safety": [
+        "railing"
+      ],
+      "zones": {
+        "rail": "standing safely beside the overlook guardrail facing the distant city vista",
+        "default": "standing comfortably on the paved overlook terrace turned toward the pipe railing and distant horizon"
+      }
+    },
+    "@SET_RECORD_SHOP": {
+      "keywords": [
+        "vinyl record shop",
+        "vinyl flip bin",
+        "flip-bin console",
+        "listening counter",
+        "walnut flip-bin console"
+      ],
+      "safety": [],
+      "zones": {
+        "default": "pausing in front of the waist-high walnut vinyl flip-bin, fingers gently resting on the top edge of a colorful album sleeve while looking down through the records",
+        "lean": "leaning lightly with one elbow on the walnut vinyl flip-bin edge, head turned sideways examining colorful album sleeves",
+        "seated": "seated relaxed on a leather listening stool beside the vintage wooden turntable console, looking sideways at vinyl records"
+      }
+    },
+    "@SET_AIRPORT": {
+      "keywords": [
+        "modern airport terminal concourse",
+        "tapered steel structural columns",
+        "tarmac airliners and jetbridges"
+      ],
+      "safety": [
+        "indoor_public"
+      ],
+      "zones": {
+        "seated": "seated relaxed in one of the modular gate waiting chairs beside the floor-to-ceiling tarmac windows, glancing out at a parked airliner",
+        "lean": "leaning casually against a glass gate divider beside a rolling suitcase, gazing out toward the bright airport tarmac",
+        "walk": "walking unhurriedly along the polished terrazzo terminal concourse past illuminated gate signs, glancing sideways toward the boarding window",
+        "default": "standing naturally beside the tall airport terminal windows with one hand resting lightly on a gate railing, looking out toward the sunlit tarmac"
+      }
+    },
+    "@SET_ARCADE": {
+      "keywords": [
+        "japanese game center arcade hall",
+        "low sit-down crt candy cabinets",
+        "arcade hall over patterned dark floor tiles"
+      ],
+      "safety": [
+        "indoor_public"
+      ],
+      "zones": {
+        "seated": "seated on a padded arcade stool in front of a glowing CRT candy cabinet, leaning slightly forward with hands near the joystick panel",
+        "lean": "leaning lightly against the side panel of an illuminated arcade cabinet, watching the colorful screen glow sideways",
+        "walk": "strolling slowly down the glowing arcade aisle between banks of candy cabinets, glancing sideways at the lit screens",
+        "default": "standing beside a glowing Japanese arcade cabinet in a relaxed three-quarter stance, looking sideways at the bright game screen"
+      }
+    },
+    "@SET_BAMBOO_GROVE": {
+      "keywords": [
+        "dense bamboo grove",
+        "low brushwood fences tied with dark twine",
+        "horizontal split-bamboo rails"
+      ],
+      "safety": [
+        "outdoor_nature"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated quietly on a low moss-edged stone curb beside the split-bamboo fence, gazing upward along the tall green bamboo stalks",
+        "lean": "resting one hand lightly on the horizontal split-bamboo fence rail, turning her head toward the dappled bamboo shadows",
+        "walk": "walking slowly along the curving packed gravel path between towering bamboo stalks, glancing upward into the sunlit canopy",
+        "default": "pausing along the curving gravel bamboo grove path with fingers brushing the split-bamboo fence rail, looking sideways into the green stalks"
+      }
+    },
+    "@SET_BATHROOM": {
+      "keywords": [
+        "ceramic-tiled residential bathroom",
+        "clear glass shower enclosure",
+        "frosted window high in the tiled wet zone"
+      ],
+      "safety": [
+        "indoor_private"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated casually on a small wooden bath stool beside the tiled vanity, gazing softly toward the bright frosted window",
+        "lean": "leaning lightly with one hip against the ceramic vanity counter edge, looking sideways toward the mirror reflection",
+        "default": "standing naturally beside the bathroom vanity basin with one hand touching the porcelain rim, glancing sideways into the mirror"
+      }
+    },
+    "@SET_BEACH": {
+      "keywords": [
+        "curving sandy ocean beach shoreline",
+        "frothy white surf over reflective wet swash sand",
+        "sandy ocean beach"
+      ],
+      "safety": [
+        "outdoor_nature"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated comfortably on a weathered driftwood log along the dry upper beach sand, gazing sideways across the curling ocean waves",
+        "lean": "leaning gently back on her palms atop a low sun-warmed coastal boulder, looking out over the shimmering turquoise surf",
+        "walk": "walking unhurriedly along the reflective wet swash sand near the foaming wave line, eyes turned toward the open horizon",
+        "default": "standing barefoot near the curving sandy shoreline in a gentle sea breeze, head turned sideways watching the rolling turquoise waves"
+      }
+    },
+    "@SET_BEDROOM": {
+      "keywords": [
+        "lived-in personal bedroom",
+        "wooden bed pushed against the corner wall",
+        "rumpled pale sheets"
+      ],
+      "safety": [
+        "indoor_private"
+      ],
+      "zones": {
+        "seated": "seated relaxed on the edge of the wooden bed over rumpled pale sheets, gazing quietly toward the sunlit bedroom window",
+        "lean": "leaning lightly against the sunlit bedroom window frame with one elbow resting on the sill, looking outside",
+        "default": "standing naturally beside the sunlit bedroom desk and window over the woven rug, hand resting on the desk edge while looking sideways"
+      }
+    },
+    "@SET_BOTANICAL_BRIDGE": {
+      "keywords": [
+        "weathered-timber footbridge",
+        "dark reflective lotus pond",
+        "rough stone abutments over a dark reflective lotus pond"
+      ],
+      "safety": [
+        "outdoor_nature"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated peacefully on the warm timber plank deck beside the wooden bridge post, glancing down at the reflective lotus pond",
+        "rail": "leaning both forearms gently on the weathered timber bridge railing, gazing down into the calm lotus pond reflections",
+        "lean": "leaning lightly against the square wooden bridge post and rail, head turned toward the blooming lotus pond below",
+        "walk": "strolling across the gently arched timber footbridge with one hand trailing along the wooden rail, looking down at the lotus leaves",
+        "default": "pausing midway on the arched weathered-timber footbridge with one hand on the wooden handrail, looking sideways over the lotus pond"
+      }
+    },
+    "@SET_BOTANICAL_GLASS_DOME": {
+      "keywords": [
+        "victorian palm house glass dome",
+        "white-iron radial ribs",
+        "upper gallery walkways"
+      ],
+      "safety": [
+        "indoor_public"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated quietly on the low carved stone planter curb beneath towering tropical fronds, gazing up toward the sunlit glass dome",
+        "lean": "leaning gently against the white-iron gallery balustrade, looking out across the lush palm fronds below",
+        "walk": "strolling along the winding conservatory path beside broad stone planter curbs, gazing up at the towering tropical palms",
+        "default": "pausing on the winding palm house walkway with fingers near a broad tropical fern leaf, head tilted slightly toward the sunlit glass dome"
+      }
+    },
+    "@SET_CASTLE": {
+      "keywords": [
+        "monumental stone castle great hall",
+        "exposed timber hammerbeam roof trusses",
+        "carved stone hearth and banners"
+      ],
+      "safety": [
+        "indoor_public"
+      ],
+      "zones": {
+        "seated": "seated gracefully on a carved high-back wooden chair beside the long oak banquet table, glancing sideways toward the sunlit mullioned windows",
+        "lean": "leaning lightly against a thick carved stone archway pillar beside the sunlit mullioned window, looking across the grand hall",
+        "walk": "walking slowly along the woven runner rug past the long oak banquet table, gazing upward toward the tall Gothic windows and chandeliers",
+        "default": "standing along the woven runner rug beside the long oak banquet table, turned in a relaxed three-quarter angle gazing toward the tall sunlit castle windows"
+      }
+    },
+    "@SET_CITY_BLOCK": {
+      "keywords": [
+        "multi-lane urban arterial intersection",
+        "zebra crosswalk bars and turning arrows",
+        "arterial intersection"
+      ],
+      "safety": [
+        "traffic"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated on a low concrete planter ledge along the wide urban sidewalk corner, glancing sideways at the sunlit street intersection",
+        "lean": "leaning casually against a painted steel traffic signal pole on the paved sidewalk corner, looking across the busy intersection",
+        "walk": "walking cleanly across the painted white zebra crosswalk stripes with open traffic clearance, head turned toward the distant street facades",
+        "default": "waiting calmly on the paved sidewalk corner behind the intersection curb, turned sideways gazing across the sunlit urban boulevard"
+      }
+    },
+    "@SET_CITY_SKYLINE": {
+      "keywords": [
+        "waterfront promenade overlooking a wide river basin",
+        "horizontal metal pipe seawall railings",
+        "distant urban skyline"
+      ],
+      "safety": [
+        "outdoor_urban"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated relaxed on a low waterfront stone bench facing obliquely toward the river basin and distant city skyline",
+        "rail": "leaning both forearms gently on the metal pipe seawall railing, gazing sideways across the shimmering river toward the distant skyline",
+        "lean": "leaning lightly with her back and elbows against the waterfront pipe railing, head turned toward the sunlit skyline",
+        "walk": "strolling along the open waterfront promenade beside the metal seawall railing, looking sideways across the water",
+        "default": "pausing beside the horizontal metal seawall railing on the waterfront promenade, one hand resting on the rail while gazing toward the distant city skyline"
+      }
+    },
+    "@SET_CONSTRUCTION": {
+      "keywords": [
+        "active urban construction yard",
+        "red-and-white barriers and perimeter hoarding",
+        "unclad concrete multi-story floor slabs"
+      ],
+      "safety": [
+        "industrial"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated casually on a clean stacked timber beam well clear of the concrete edges, glancing sideways across the sunlit steel scaffolding",
+        "lean": "leaning casually with one hand resting on a tubular steel railing near the concrete slab edge, looking out over the yard",
+        "default": "standing along the open concrete walkway beside tubular scaffolding well clear of the red-and-white barrier, turned sideways surveying the structure"
+      }
+    },
+    "@SET_CORRIDOR": {
+      "keywords": [
+        "wide japanese school corridor",
+        "waxed pale flooring reflecting bright window light",
+        "glazed sliding classroom doors"
+      ],
+      "safety": [
+        "indoor_school"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated casually on the low sunlit wooden window sill beside small potted planters, looking down the waxed school corridor",
+        "lean": "leaning gently against the sunlit multi-pane corridor window frame with hands behind her back, gazing sideways out the window",
+        "walk": "walking unhurriedly down the sunlit waxed school corridor past sliding classroom doors, glancing sideways out the tall windows",
+        "default": "pausing beside the sunlit multi-pane school corridor windows with one hand touching the warm wooden sill, looking sideways out toward the courtyard"
+      }
+    },
+    "@SET_DESERT": {
+      "keywords": [
+        "expansive natural desert of interlocking sand dunes",
+        "sinuous s-curved ridge crests",
+        "ochre windward"
+      ],
+      "safety": [
+        "outdoor_nature"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated quietly on the smooth sun-warmed desert sand crest with knees drawn gently aside, gazing out across the golden dune ridges",
+        "walk": "walking slowly along the sinuous ridge crest of the sunlit sand dunes, head turned sideways toward the distant horizon",
+        "default": "standing naturally near the sweeping golden sand dune ridge in a light breeze, angled sideways looking across the sunlit ochre dunes"
+      }
+    },
+    "@SET_FESTIVAL": {
+      "keywords": [
+        "wide pedestrian festival avenue",
+        "open-front yatai tent booths",
+        "yatai tent booths"
+      ],
+      "safety": [
+        "outdoor_urban"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated casually on a low wooden bench tucked beside a glowing yatai food stall, looking sideways at the festive lanterns",
+        "lean": "pausing with one hand resting near a wooden festival stall counter, gazing sideways at the warm glowing lanterns",
+        "walk": "strolling leisurely down the wide pedestrian festival avenue past glowing yatai booths, glancing sideways at the colorful stalls",
+        "default": "pausing along the lively pedestrian festival avenue turned toward a glowing yatai stall counter, smiling softly at the warm festival lanterns"
+      }
+    },
+    "@SET_FLOWER_SHOP": {
+      "keywords": [
+        "sunlit neighborhood flower shop",
+        "zinc flower buckets of varied blooms",
+        "oak wrapping table"
+      ],
+      "safety": [
+        "indoor_shop"
+      ],
+      "zones": {
+        "seated": "seated comfortably on a wooden florist stool beside the oak wrapping table, fingers resting near a ceramic vase while looking at the flowers",
+        "lean": "leaning lightly with one hand on the oak wrapping table beside kraft paper rolls, head tilted down admiring a fresh bouquet on the table",
+        "default": "standing beside the tiered wooden flower stand inside the sunlit flower shop, leaning gently forward with both hands near a single zinc bucket to admire fresh blooms with eyes lowered toward the petals"
+      }
+    },
+    "@SET_FOREST": {
+      "keywords": [
+        "old-growth conifer forest",
+        "narrow winding packed-dirt footpath",
+        "furrowed mossy tree trunks"
+      ],
+      "safety": [
+        "outdoor_nature"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated peacefully on a broad moss-covered fallen tree root beside the forest footpath, gazing into the sunlit fern undergrowth",
+        "lean": "leaning lightly with one shoulder against a massive mossy conifer trunk, looking sideways down the dappled forest path",
+        "walk": "walking softly along the winding packed-dirt forest footpath between tall mossy trunks, head turned toward shafts of forest light",
+        "default": "pausing beside a massive furrowed mossy tree trunk on the winding forest footpath, hand resting lightly on the bark while gazing into the sunlit woods"
+      }
+    },
+    "@SET_GARDEN_COTTAGE": {
+      "keywords": [
+        "honey-grey cotswold limestone cottage",
+        "low dry-stone garden wall and timber wicket gate",
+        "cotswold limestone"
+      ],
+      "safety": [
+        "outdoor_nature"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated comfortably on the low sun-warmed dry-stone garden wall beside blooming cottage perennials, looking sideways along the flagstone path",
+        "lean": "leaning lightly with both hands resting atop the weathered timber wicket gate, gazing toward the sunlit limestone cottage garden",
+        "walk": "strolling along the narrow flagstone garden path past overflowing flower borders toward the timber wicket gate",
+        "default": "pausing beside the weathered timber wicket gate and dry-stone garden wall, one hand resting on the gate latch while admiring the cottage blooms"
+      }
+    },
+    "@SET_GARDEN_PEONY": {
+      "keywords": [
+        "open botanical peony beds",
+        "dense mounded drifts of lobed green foliage",
+        "pale gravel pathway through open botanical"
+      ],
+      "safety": [
+        "outdoor_nature"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated gracefully on a weathered wooden garden bench beside the curving gravel path, turned sideways toward the blooming peony beds",
+        "lean": "stooping gently beside the low stone flowerbed curbing with fingers hovering near a lush blooming peony",
+        "walk": "strolling slowly along the curving pale gravel pathway bordered by lush peony beds, head turned sideways admiring the blooms",
+        "default": "pausing along the curving pale gravel garden path turned sideways toward the dense blooming peony beds, hand lightly raised near the blossoms"
+      }
+    },
+    "@SET_GREENHOUSE": {
+      "keywords": [
+        "traditional victorian glasshouse conservatory",
+        "white-painted iron glazing bars over dwarf whitewashed brick",
+        "narrow concrete aisles"
+      ],
+      "safety": [
+        "indoor_shop"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated quietly on a small weathered wooden potting stool beside terracotta pots, looking toward the sunlit glass panes",
+        "lean": "leaning lightly with one hand on the wooden slatted potting bench, head turned toward lush potted ferns under the glass roof",
+        "walk": "walking slowly along the narrow concrete conservatory aisle past terracotta pots, fingers lightly grazing trailing foliage",
+        "default": "pausing along the sunlit glasshouse aisle beside a wooden slatted potting bench, reaching gently to examine a terracotta potted plant"
+      }
+    },
+    "@SET_GYM": {
+      "keywords": [
+        "japanese school gymnasium court",
+        "high-gloss amber hardwood strip flooring",
+        "padded blue wall mats behind basketball hoops"
+      ],
+      "safety": [
+        "indoor_school"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated casually on the low wooden gymnasium stage edge or courtside bench, resting elbows on knees while gazing across the sunlit court",
+        "lean": "leaning relaxed with one shoulder against the padded blue wall mat beside the basketball hoop, looking sideways across the glossy hardwood floor",
+        "walk": "walking across the gleaming amber hardwood gymnasium court beneath bright clerestory light, glancing sideways toward the tall windows",
+        "default": "standing along the glossy hardwood gymnasium sideline near a rolling ball cart, turned three-quarter sideways gazing across the sunlit court"
+      }
+    },
+    "@SET_HARBOR": {
+      "keywords": [
+        "weathered concrete cargo harbor quay apron",
+        "moored steel ship hulls",
+        "rail-mounted gantry cranes"
+      ],
+      "safety": [
+        "outdoor_urban"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated relaxed on a heavy cast-iron mooring bollard well back from the concrete quay edge, gazing out toward moored ship hulls",
+        "lean": "leaning casually against a weathered harbor steel bollard or railing in the sea breeze, looking sideways along the waterfront quay",
+        "walk": "walking steadily along the wide concrete cargo harbor apron past moored steel ships, head turned toward the sunlit water",
+        "default": "pausing along the wide weathered harbor quay apron beside a heavy mooring bollard, angled sideways watching the moored ships and cranes"
+      }
+    },
+    "@SET_HOTEL_LOBBY": {
+      "keywords": [
+        "double-height grand hotel lobby",
+        "veined marble walkways below coffered ceilings",
+        "stone pedestal floral urn"
+      ],
+      "safety": [
+        "indoor_public"
+      ],
+      "zones": {
+        "seated": "seated gracefully in a plush lounge armchair on the patterned lobby area rug beside a low marble side table, gazing toward the tall arched windows",
+        "lean": "leaning lightly near a grand veined marble column beside the central floral urn, glancing sideways across the sunlit lobby",
+        "walk": "strolling across the veined marble hotel lobby past the central floral urn and lounge seating, looking sideways toward the tall arched windows",
+        "default": "pausing beside the central stone pedestal floral urn and marble side table in the grand hotel lobby, turned sideways admiring the sunlit atrium"
+      }
+    },
+    "@SET_JUNGLE_POOL": {
+      "keywords": [
+        "shaded rainforest gorge pool",
+        "wet moss-draped dark stone ledges",
+        "narrow foaming water cascades"
+      ],
+      "safety": [
+        "outdoor_nature"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated peacefully on a flat moss-draped dark stone ledge beside the clear gorge pool, looking sideways at the foaming water cascade",
+        "lean": "resting one hand lightly against a cool mossy boulder ledge, gazing across the emerald rainforest pool",
+        "default": "standing carefully on a broad flat mossy stone ledge at the edge of the shaded rainforest pool, head turned toward the shimmering waterfall"
+      }
+    },
+    "@SET_LAUNDRY": {
+      "keywords": [
+        "sunlit neighborhood coin laundromat",
+        "round-window washers recessed",
+        "light-wood folding table holding a woven laundry basket"
+      ],
+      "safety": [
+        "indoor_shop"
+      ],
+      "zones": {
+        "seated": "seated casually on the wooden waiting bench beside the wide sunlit laundromat window, glancing sideways toward the spinning washers",
+        "lean": "leaning lightly with one hip against the light-wood folding table beside a woven laundry basket, gazing out the sunlit street window",
+        "default": "pausing beside the light-wood folding table and woven laundry basket turned lightly toward the recessed round-window washers"
+      }
+    },
+    "@SET_LIGHTHOUSE": {
+      "keywords": [
+        "weathered-timber plank boardwalk hugging windswept grass cliffs",
+        "tapered cylindrical whitewashed lighthouse",
+        "windswept grass cliffs"
+      ],
+      "safety": [
+        "outdoor_nature"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated calmly on the silvered timber boardwalk edge beside coastal grass tufts, hair blowing softly while gazing out to sea",
+        "rail": "leaning lightly on the weathered timber coastal boardwalk railing, gazing sideways toward the whitewashed lighthouse and rocky surf",
+        "lean": "leaning gently against a weathered wooden boardwalk post in the coastal breeze, looking out toward the sparkling ocean horizon",
+        "walk": "walking along the silvered timber boardwalk over windswept coastal cliffs toward the whitewashed lighthouse",
+        "default": "pausing along the weathered-timber cliff boardwalk with one hand steady on the wooden rail, head turned toward the whitewashed lighthouse and sea breeze"
+      }
+    },
+    "@SET_MALL": {
+      "keywords": [
+        "multi-level shopping mall atrium",
+        "glossy patterned terrazzo beneath a soaring trussed glass skylight",
+        "stacked curved galleries"
+      ],
+      "safety": [
+        "indoor_public"
+      ],
+      "zones": {
+        "seated": "seated relaxed on a curved wooden atrium bench beside a green planter trough, looking sideways across the bright multi-level mall",
+        "rail": "leaning both forearms lightly on the glass upper-gallery railing, looking down across the bright skylight atrium and escalators",
+        "lean": "leaning casually against the glass balcony railing beside a lush green planter trough, glancing across the sunlit mall atrium",
+        "walk": "strolling along the bright curved mall gallery past lit shopfronts and planter troughs, glancing sideways over the glass balustrade",
+        "default": "pausing beside the glass gallery railing and green planter trough in the sunlit shopping mall atrium, turned sideways looking toward the bright shopfronts"
+      }
+    },
+    "@SET_MARKET": {
+      "keywords": [
+        "bustling asian street food market corridor",
+        "two-story shophouses and distant ornamental gates",
+        "pop-up tent"
+      ],
+      "safety": [
+        "outdoor_urban"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated casually on a low plastic street-food stool beside a steaming market table, looking sideways at the colorful stalls",
+        "lean": "pausing lightly beside a bright street-food market counter, glancing curiously at the warm steaming dishes",
+        "walk": "strolling slowly down the lively Asian street food market corridor, head turned sideways browsing the glowing stalls",
+        "default": "pausing along the vibrant Asian street food market corridor turned three-quarter sideways toward an illuminated food stall, looking over the dishes"
+      }
+    },
+    "@SET_MUSIC_STUDIO": {
+      "keywords": [
+        "band recording studio live room",
+        "drum kit anchored on a patterned woven rug",
+        "angled glass control-room observation window"
+      ],
+      "safety": [
+        "indoor_private"
+      ],
+      "zones": {
+        "seated": "seated casually on a padded studio stool beside a guitar amplifier and coiled cables, glancing sideways toward the control-room glass window",
+        "lean": "leaning relaxed against a wooden acoustic diffuser wall beside a boom mic stand, looking across the warm studio live room",
+        "default": "standing on the patterned studio rug beside a boom microphone stand and guitar amp, turned sideways looking toward the control-room observation window"
+      }
+    },
+    "@SET_OBSERVATORY_DOME": {
+      "keywords": [
+        "cylindrical observatory dome",
+        "brass-and-steel equatorial refractor telescope",
+        "massive central concrete pier"
+      ],
+      "safety": [
+        "indoor_public"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated quietly on the lower timber step of the movable observer stairs, gazing upward along the long brass refractor telescope",
+        "lean": "leaning lightly against the handrail of the movable observer stairs beside the central pier, looking up toward the open dome shutter slit",
+        "default": "pausing beside the movable wooden observer stairs with one hand resting on the handrail, head tilted up admiring the brass equatorial telescope"
+      }
+    },
+    "@SET_ONSEN": {
+      "keywords": [
+        "japanese outdoor hot spring terrace",
+        "dark timber privacy fencing and dense forest maples",
+        "outdoor hot spring"
+      ],
+      "safety": [
+        "outdoor_nature"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated peacefully on a smooth warm flat boulder along the steaming stone terrace edge, gazing sideways into the maple foliage",
+        "lean": "leaning lightly against the dark timber privacy fence post overlooking the rising hot spring steam and autumn maples",
+        "default": "standing calmly on the wet stone hot spring terrace beside dark timber fencing, angled sideways watching the gentle steam drift toward the forest maples"
+      }
+    },
+    "@SET_PARK": {
+      "keywords": [
+        "sweeping crushed-gravel park path",
+        "slatted wood-and-iron benches",
+        "dark park lamp posts"
+      ],
+      "safety": [
+        "outdoor_nature"
+      ],
+      "zones": {
+        "seated": "seated comfortably on a slatted wood-and-iron park bench under leafy shade trees, hands resting lightly on the bench edge while watching sunlight move across the lawn",
+        "lean": "leaning lightly against a dark iron park lamp post beside the crushed-gravel path, looking out across the sunlit green lawn",
+        "walk": "strolling leisurely along the sweeping crushed-gravel park path past slatted benches and shade trees, glancing sideways across the lawn",
+        "default": "pausing along the sunlit crushed-gravel park path beside a slatted wooden bench and lamp post, turned sideways looking out across the leafy park lawn"
+      }
+    },
+    "@SET_PARKING": {
+      "keywords": [
+        "subterranean concrete parking garage",
+        "concrete columns wearing yellow protective bands",
+        "galvanized ceiling conduits"
+      ],
+      "safety": [
+        "industrial"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated casually on a low painted concrete curb wheel-stop beside a striped concrete column, looking sideways down the empty bay",
+        "lean": "leaning casually with one shoulder against a thick concrete column with yellow protective bands, gazing down the lit garage aisle",
+        "walk": "walking calmly along the concrete parking garage driving lane beside striped columns, glancing sideways down the row of parked cars",
+        "default": "pausing beside a yellow-banded concrete column in the subterranean parking garage, turned three-quarter sideways looking down the lit concrete aisle"
+      }
+    },
+    "@SET_RIVERBANK": {
+      "keywords": [
+        "urban river flood embankment",
+        "stepped concrete and stone masonry terraces",
+        "sloped grass levee"
+      ],
+      "safety": [
+        "outdoor_nature"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated peacefully on the warm stepped concrete embankment terrace overlooking the wide river, gazing sideways along the sunlit water",
+        "lean": "sitting back slightly on the grassy river levee slope with one hand resting on the grass, looking sideways at the river breeze",
+        "walk": "strolling along the clean paved riverside path beside the sloped grass levee, hair lifted lightly as she looks out over the river",
+        "default": "pausing along the stepped concrete riverside path in the open breeze, angled sideways gazing across the wide urban river"
+      }
+    },
+    "@SET_ROOFTOP_BILLBOARD": {
+      "keywords": [
+        "towering steel billboard structure",
+        "rear diagonal steel a-frame trusses",
+        "roof deck behind a towering steel billboard"
+      ],
+      "safety": [
+        "rooftop"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated casually on the low concrete rooftop parapet step well behind the railing, gazing out past the steel billboard trusses",
+        "lean": "leaning casually with one shoulder against the diagonal steel A-frame billboard truss, looking sideways out across the city sky",
+        "default": "standing on the rooftop concrete deck beside the towering diagonal steel billboard trusses, head turned sideways toward the open sky"
+      }
+    },
+    "@SET_ROOFTOP_POOL": {
+      "keywords": [
+        "hotel rooftop pool deck",
+        "frameless glass perimeter safety railings",
+        "light-blue tiled plunge pool"
+      ],
+      "safety": [
+        "rooftop"
+      ],
+      "zones": {
+        "seated": "seated relaxed on a cushioned wooden sun lounger beneath a canvas umbrella beside the sparkling plunge pool, looking toward the skyline",
+        "rail": "leaning lightly near the frameless glass rooftop safety railing, gazing sideways across the sparkling pool and distant skyscrapers",
+        "lean": "leaning gently against the wooden deck pavilion pillar beside the plunge pool, looking out toward the distant city skyline",
+        "default": "pausing on the sunlit stone pool deck beside a wooden sun lounger and shimmering blue pool, turned sideways toward the skyline view"
+      }
+    },
+    "@SET_RUINS": {
+      "keywords": [
+        "unroofed monumental stone abbey ruins",
+        "broken ashlar gothic archways",
+        "crumbling stone foundation walls"
+      ],
+      "safety": [
+        "outdoor_nature"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated quietly on a low weathered stone foundation block draped in trailing ivy, gazing sideways through the broken Gothic archway",
+        "lean": "leaning lightly with one shoulder against an ivy-draped ashlar stone archway pillar, looking across the sunlit abbey meadow",
+        "walk": "strolling along the rough meadow footpath through monumental stone abbey arches, head turned upward toward the open sky",
+        "default": "pausing beneath a tall broken Gothic stone archway with fingers gently touching the ivy-draped masonry, gazing sideways into the sunlit ruins"
+      }
+    },
+    "@SET_SCHOOLYARD": {
+      "keywords": [
+        "japanese schoolyard of compacted light-tan dirt",
+        "low concrete drainage gutters",
+        "perimeter ball-stop netting poles"
+      ],
+      "safety": [
+        "outdoor_school"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated casually on a low concrete courtside bench or shade-tree step beside the dirt schoolyard, gazing sideways toward the classroom wing",
+        "lean": "leaning casually against a tall metal ball-stop netting pole at the edge of the dirt schoolyard, looking out across the sunlit field",
+        "walk": "walking unhurriedly along the edge of the light-tan dirt schoolyard beside the concrete drainage gutter, head turned toward the classroom windows",
+        "default": "pausing near the shaded edge of the dirt schoolyard beside a wooden bench and netting pole, turned sideways looking across the sunlit field"
+      }
+    },
+    "@SET_SCHOOL_GATE": {
+      "keywords": [
+        "japanese school campus portal",
+        "twin red-brick gate piers",
+        "vertical engraved nameplate plaques"
+      ],
+      "safety": [
+        "outdoor_school"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated casually on the low brick perimeter wall ledge beside the red-brick school gate pier, glancing down the leafy campus walkway",
+        "lean": "leaning lightly with one shoulder against the warm red-brick school gate pier beside the nameplate plaque, looking down the sunlit street",
+        "walk": "walking through the open iron school campus portal past twin red-brick gate piers, glancing sideways toward the campus trees",
+        "default": "pausing beside the red-brick school gate pier and open iron gate, turned three-quarter sideways looking along the sunlit campus entrance"
+      }
+    },
+    "@SET_SHOPPING_ARCADE": {
+      "keywords": [
+        "covered japanese shotengai shopping arcade",
+        "arched translucent skylight canopy",
+        "shotengai shopping arcade"
+      ],
+      "safety": [
+        "outdoor_urban"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated relaxed on a small wooden storefront bench tucked beside a shop awning, watching the sunlit shotengai arcade walkway",
+        "lean": "pausing lightly beside a tiled arcade pillar near a shopfront awning, glancing sideways into a bright display window",
+        "walk": "strolling leisurely along the tiled shotengai shopping arcade beneath the translucent skylight canopy, head turned toward the open shopfronts",
+        "default": "pausing along the covered Japanese shotengai arcade turned lightly toward an open storefront display, admiring items under the bright skylight"
+      }
+    },
+    "@SET_SHRINE": {
+      "keywords": [
+        "forested hillside shinto shrine approach",
+        "bright vermilion-red lacquered wooden torii",
+        "grey weathered granite stone steps bordered by mossy"
+      ],
+      "safety": [
+        "outdoor_nature"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated naturally on a broad grey granite shrine step with both hands resting lightly beside her on the stone, head tilted gently upward admiring the dappled sunlight through cedar leaves",
+        "lean": "pausing with one hand resting lightly on a weathered mossy stone lantern beside the vermilion torii gate, gazing up the sunlit steps",
+        "walk": "ascending the broad weathered granite shrine steps beneath tall vermilion torii gates, head turned sideways into the sunlit cedar trees",
+        "default": "pausing along the broad granite shrine steps beside a bright vermilion-red torii pillar, turning her head upward toward the sunlit cedar canopy"
+      }
+    },
+    "@SET_SNOWFIELD": {
+      "keywords": [
+        "high-alpine glacial snowfield basin",
+        "wind-packed firn and textured snow drifts",
+        "jagged distant mountain peaks"
+      ],
+      "safety": [
+        "outdoor_nature"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated comfortably on a flat snow-dusted dark granite boulder overlooking the glacial snowfield, gazing sideways toward the jagged peaks",
+        "lean": "leaning naturally against a dark weathered alpine rock outcrop at the edge of the bright snowfield, looking out across the sunlit snow",
+        "walk": "walking carefully across the crisp wind-packed alpine snowfield with boots leaving faint footprints, head turned toward the distant mountain peaks",
+        "default": "pausing near a dark alpine rock outcrop beside the wide sunlit snowfield, turned sideways gazing out toward the jagged snow-covered peaks"
+      }
+    },
+    "@SET_STATION_HALL": {
+      "keywords": [
+        "steel-and-glass railway terminal main concourse",
+        "clean arched skylight ribs",
+        "overhead departure board and station clock"
+      ],
+      "safety": [
+        "indoor_public"
+      ],
+      "zones": {
+        "seated": "seated relaxed on a sleek wood-and-steel concourse waiting bench beside a glowing departure directory pillar, looking up at the station clock",
+        "lean": "leaning casually with one shoulder against an illuminated directory pillar beside a short bench, fingers loosely holding her sleeve cuff while glancing upward toward the overhead departure board",
+        "walk": "walking calmly across the sunlit granite terminal concourse beneath arched skylight trusses, looking up toward the overhead departure board",
+        "default": "pausing beside an illuminated departure directory pillar and planter box in the sunlit terminal concourse, head tilted slightly up reading the overhead departure board"
+      }
+    },
+    "@SET_TEA_HOUSE": {
+      "keywords": [
+        "japanese tatami tea room",
+        "woven green rush mats with dark borders",
+        "gridded white paper shoji sliding"
+      ],
+      "safety": [
+        "indoor_private"
+      ],
+      "no_chair": true,
+      "zones": {
+        "seated": "seated gracefully in seiza or folded-leg posture on a flat woven cushion atop the green tatami mat beside a low lacquered tea table, gazing out the open shoji screen",
+        "lean": "resting lightly against a slender cedar corner post beside the gridded white paper shoji door, looking out toward the quiet garden",
+        "default": "kneeling or standing softly on the woven green tatami mat near the open shoji sliding door, turned sideways admiring the warm light across the tea room"
+      }
+    }
+  },
+  "commonsense": {
+    "focus_no_blink": [
+      "@POSE_F_READ_STANDING",
+      "@POSE_M_READ_BOOK",
+      "@POSE_M_PHONE",
+      "@POSE_M_LOOK_WATCH",
+      "@HOLD_R_BOOK",
+      "@HOLD_L_BOOK",
+      "@PROP_BOOK",
+      "@PROP_SKETCHBOOK",
+      "@HOLD_R_PHONE",
+      "@HOLD_L_CAMERA",
+      "@PROP_CAMERA",
+      "@PROP_INSTANT_CAMERA",
+      "@HOLD_R_BRUSH",
+      "@PROP_BRUSH",
+      "@INSTR_GUITAR",
+      "@INSTR_PIANO",
+      "@INSTR_FLUTE",
+      "@PROP_VIOLIN"
+    ],
+    "blink_gaze": [
+      "@GAZE_BLINK",
+      "@MOOD_SLEEPY",
+      "@POSE_F_SLEEP_SIT",
+      "@POSE_F_STRETCH_YAWN"
+    ],
+    "down_gaze_poses": [
+      "@POSE_F_READ_STANDING",
+      "@POSE_M_READ_BOOK",
+      "@POSE_M_LOOK_WATCH",
+      "@POSE_F_LOOK_DOWN"
+    ],
+    "camera_gaze_conflict": [
+      "@GAZE_CAMERA",
+      "@GAZE_LOOKING_UP_CAMERA",
+      "@GAZE_UP"
+    ],
+    "perform_props": [
+      "@INSTR_GUITAR",
+      "@INSTR_FLUTE",
+      "@PROP_VIOLIN"
+    ],
+    "pose_bans_by_safety": {
+      "traffic": [
+        "@POSE_F_LIE",
+        "@POSE_F_LIE_BACK",
+        "@POSE_F_CURL",
+        "@POSE_F_SLEEP_SIT",
+        "@POSE_F_KNEEL",
+        "@POSE_M_KNEEL",
+        "@POSE_F_SIT_FLOOR",
+        "@POSE_M_SIT_FLOOR",
+        "@POSE_M_CROUCH_SIDE"
+      ],
+      "strict_transit": [
+        "@POSE_F_RUN",
+        "@POSE_M_RUN",
+        "@POSE_F_RUN_TURN",
+        "@POSE_F_SKIP",
+        "@POSE_F_JUMP",
+        "@POSE_F_DANCE_STEP",
+        "@POSE_M_SPRINT_STOP"
+      ],
+      "narrow": [
+        "@POSE_F_RUN",
+        "@POSE_M_RUN",
+        "@POSE_F_RUN_TURN",
+        "@POSE_F_SPIN_SKIRT",
+        "@POSE_F_DANCE_STEP",
+        "@POSE_F_SKIP",
+        "@POSE_F_STRETCH",
+        "@POSE_F_LIE",
+        "@POSE_F_LIE_BACK",
+        "@POSE_F_CURL",
+        "@POSE_F_SIT_FLOOR",
+        "@POSE_M_SIT_FLOOR"
+      ],
+      "formal_quiet": [
+        "@POSE_F_RUN",
+        "@POSE_M_RUN",
+        "@POSE_F_RUN_TURN",
+        "@POSE_F_SKIP",
+        "@POSE_F_DANCE_STEP",
+        "@POSE_F_HANDS_UP_CHEER",
+        "@POSE_F_FIST_PUMP",
+        "@POSE_F_WINK_PEACE",
+        "@POSE_F_CHEEK_PEACE",
+        "@POSE_M_SPRINT_STOP"
+      ]
+    },
+    "strict_transit_scenes": [
+      "@SET_TRAIN_CROSSING",
+      "@SET_METRO_PLATFORM",
+      "@SET_STATION"
+    ]
+  }
+}

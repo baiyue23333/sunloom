@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.3.0 (2026-12-03) - Mask Refinement & Prop Segmentation
+
+### New
+- **Held-prop segmentation (`tools/mask_refine.py`)**: GrabCut over a tight ROI around the holding
+  hand (guided by Canny-closed edges and cached DA3 depth) attaches rigid props such as umbrellas,
+  swords, canes and instruments to the body mask, so `02_body` repaints hand + prop as one piece
+  and the wrist seam no longer tears.
+- **Back-hand protrusion pruning**: stray fingertips drawn outside the silhouette in
+  `hands behind back` shots are removed from the mask and lightly inpainted, with area/border
+  circuit breakers that fall back to the original mask when the envelope is exceeded.
+- New tools: `detail_refine.py`, `hand_context.py`, `pose_anatomy.py`, `coop_final.py`,
+  `regional_plate.py`, `scene_logic.py`; new `rand_meta.js` and `ref/scene_knowledge.json`.
+
+### Fixes
+- b_lens artifact pass: bokeh bleed, sharpen ringing and mouth/light-spot conflicts.
+- Prompt trimming / coop lane and launch-flow refinements accumulated since 2.2.0.
+
+### Data
+- Library grows to **933 blocks** (new pose, accessory, weather and scene-knowledge entries).
 ## 2.2.0 (2026-11-21) - B-line Lens-first Pipeline
 
 ### New

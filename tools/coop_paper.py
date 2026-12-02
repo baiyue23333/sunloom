@@ -41,7 +41,7 @@ def run(body, tag):
             if not imgs:
                 raise RuntimeError(tag + ": " + str(s.get("result"))[:300])
             return imgs[0]
-        time.sleep(2)
+        time.sleep(0.8 if (time.time() - t0) < 8.0 else 1.5)
     raise TimeoutError(tag)
 
 
@@ -91,6 +91,7 @@ def main():
         raise SystemExit("--scene 必填（或用 --preset 提供 scene）")
     import mem_plan
     MEM = mem_plan.Plan()
+    mem_plan.preclean_if_low(4500, "paper_preclean", mp=MEM)
     paper_cut.CUTOUT_MODE = a.cutout
     paper_cut.MEM = MEM
     MEM.mark("start", "preset=%s cutout=%s refl=%.2f" % (a.preset, a.cutout, a.refl))
@@ -162,17 +163,18 @@ def main():
     print("[conductor] by=%s fg=%d inter=%s" % (
         plan.get("by"), len(plan.get("foreground") or []),
         (plan.get("interaction") or "")[:60]), flush=True)
-    MEM.unload_llm("舞台解析结束")
     if (stage and not a.reuse_plate and a.detail == "rich" and stage.get("details")):
         try:
             more = ", ".join(stage["details"][:5]) + ((", " + plan["env_extra"]) if plan.get("env_extra") else "")
-            print("[plate] 细节回灌：%s" % more[:120], flush=True)
-            img2 = _plate(prompt + ", " + more, a.seed + 7, "plate2")
+            print("[plate] 细节回灌(i2i)：%s" % more[:120], flush=True)
+            img2 = run({"prompt": prompt + ", " + more, "negative": "people, person, 1girl, 1boy, human, " + NEG,
+                        "width": W, "height": H, "steps": 22, "cfg": 5.4, "seed": a.seed + 7,
+                        "mode": "i2i", "reference": plate, "denoise": 0.28, "prefix": "PAPER_PLATE2",
+                        "save_to": "paper", "loras": [{"name": env_artist, "weight": SCENERY_W["plate"]}]}, "plate2")
             Image.open(img2).convert("RGB").resize((W, H), Image.LANCZOS).save(plate)
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             print("[plate] 细节回灌失败: %s" % str(e)[:80], flush=True)
     shot_name, ratio, framing, anchor = shot_mod.resolve(a.shot, a.priority, stage, a.scale_bias)
-    print("[shot] %s · %s · %.2f · %s" % (shot_name, framing, ratio, anchor), flush=True)
     ground_y, pos_x = a.ground_y, a.x
     if stage and stage.get("person_box"):
         pb = stage["person_box"]
@@ -189,8 +191,6 @@ def main():
     base_char, dropped = clean_char_prompt(a.char)
     if not base_char.strip():
         base_char = "1girl, solo, full body standing"
-    if dropped:
-        print("[prompt] 人物剔除构图/景深块 %d 个" % dropped, flush=True)
     style_char = stage_style_for_char((stage or {}).get("style"))
     details_txt = ", ".join((stage or {}).get("char_details") or [])
     inter = (stage or {}).get("interaction") or {}
@@ -203,10 +203,8 @@ def main():
         details_txt = (details_txt + ", " + plan["char_extra"]).strip(", ")
     char_prompt = build_char(ANIME, base_char, framing, a.footwear, light_prompt,
                              style_char, details_txt, inter_txt, False)
-    print("[char] %s" % char_prompt[:400], flush=True)
-    neg_char = ("scenery, background objects, grey background, white background, "
-                "gradient background, multiple views, character sheet, portrait inset, "
-                "extra head, duplicate, " + shoe_neg + NEG +
+    neg_char = ("scenery, background objects, grey background, white background, gradient background, "
+                "multiple views, character sheet, portrait inset, extra head, duplicate, " + shoe_neg + NEG +
                 (", " + plan["char_neg"] if plan.get("char_neg") else ""))
     try:
         cw_, ch_ = [int(v) for v in str(a.char_size).lower().split("x")]

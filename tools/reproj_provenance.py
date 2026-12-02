@@ -2,13 +2,92 @@
 """重映工作台全链路血缘：步骤清单（manifest.json）、PNG 元数据嵌入与配方入库。"""
 import json
 import os
+import re
 import time
 import urllib.request
 
 from PIL import Image, PngImagePlugin
 
+BASE_NEG_CORE = ("text, watermark, lowres, blurry, bad anatomy, deformed, "
+                 "long hair ornament, long hair ornament on head, sunflower in her hair, "
+                 "yellow petals in her hair, ai artifacts, jpeg artifacts, oversharpened")
+ANTI_FLAT_PLATE = "flat unshaded colors, unfinished background, simple blank background, posterized, photorealistic background"
+PLATE_DETAIL_TAIL = "detailed background, atmospheric depth, delicate painterly brushwork"
+PLATE_BOKEH_TAIL = "softly defocused background with creamy depth-of-field bokeh, atmospheric depth, delicate painterly brushwork"
+_BOKEH_CAM_TOKS = {"@CAM_TELE", "@CAM_FOCAL_85MM", "@CAM_FOCAL_135MM"}
+
+
+def pick_plate_tail(lens, want_flat=False):
+    """按镜头是否浅景深散景选择出板细节尾缀，防止 detailed background 抵消 @BG_BOKEH。"""
+    if want_flat:
+        return False, ""
+    cls = (lens or {}).get("classes") or {}
+    want_bokeh = bool(cls.get("bokeh") or (set(cls.get("keep") or ()) & _BOKEH_CAM_TOKS))
+    return want_bokeh, (PLATE_BOKEH_TAIL if want_bokeh else PLATE_DETAIL_TAIL)
+BASE_NEG_PLATE = BASE_NEG_CORE + ", objects clipping into each other, furniture embedded in the wall, overlapping geometry"
+BASE_NEG_CHAR = BASE_NEG_CORE + ", extra fingers, fused fingers, missing fingers, deformed hands, bad hand anatomy"
+STYLE_LORA_RE = re.compile(r"(?:painterly|style_lora_a|style_lora_b|lucent)", re.I)
+
+
+def merge_loras(*groups):
+    """合并多组 LoRA 规格并保留同名较高权重。"""
+    out, seen = [], {}
+    for grp in groups:
+        for item in (grp or []):
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("name") or "").strip()
+            if not name:
+                continue
+            try:
+                w = round(float(item.get("weight", 1.0)), 3)
+            except (TypeError, ValueError):
+                w = 1.0
+            if w <= 0:
+                continue
+            if name in seen:
+                idx = seen[name]
+                if w > out[idx]["weight"]:
+                    out[idx]["weight"] = w
+            else:
+                seen[name] = len(out)
+                out.append({"name": name, "weight": w})
+    return out
+
+
+def build_stage_loras(c, cap_loras_fn):
+    """分配出板/人体/精修三阶段 LoRA：出板保障 scene_lora 主导，避免角色 LoRA 压塌背景。"""
+    skip_names = {c["scene_lora"], c["char_lora"]} - {""}
+    plate_extra = [
+        {"name": x["name"], "weight": min(0.40, round(float(x.get("weight", 1.0)) * 0.50, 2))}
+        for x in (c["extra_loras"] or [])
+        if isinstance(x, dict) and str(x.get("name") or "").strip() not in skip_names
+    ]
+    is_b_like = (c["pipeline"] in ("b", "b_lens") and bool(c["char"].strip()))
+    if c["scene_lora"]:
+        cw_lim = 0.55 if STYLE_LORA_RE.search(c["char_lora"] or "") else min(0.48, round(c["env_weight"] * 0.65, 2))
+        plate_cw = min(cw_lim, round(c["char_weight"] * (0.65 if is_b_like else 0.60), 2))
+    else:
+        plate_cw = (min(0.68 if is_b_like else 0.65, round(c["char_weight"] * 0.75, 2))
+                    if plate_extra else min(0.85, c["char_weight"]))
+    plate_loras = cap_loras_fn(merge_loras(
+        [{"name": c["scene_lora"], "weight": c["env_weight"]}] if c["scene_lora"] else [],
+        plate_extra,
+        [{"name": c["char_lora"], "weight": plate_cw}] if (c["char_lora"] and plate_cw > 0) else [],
+    ), 1.80)
+    char_loras = cap_loras_fn(merge_loras(
+        c["extra_loras"],
+        [{"name": c["char_lora"], "weight": c["char_weight"]}] if c["char_lora"] else [],
+        [{"name": c["scene_lora"], "weight": round(c["env_weight"] * 0.15, 2)}] if c["scene_lora"] else [],
+    ), 1.65)
+    detail_loras = cap_loras_fn(merge_loras(
+        c["extra_loras"],
+        [{"name": c["char_lora"], "weight": c["char_weight"]}] if c["char_lora"] else [],
+    ), 1.65)
+    return plate_loras, char_loras, detail_loras
+
 DEFAULT_STYLE_SUFFIX = ", same lighting and palette"
-DEFAULT_FACE_SUFFIX = ", clean eyes, clear detailed irises, delicate eyelashes, crisp facial linework, same art style"
+DEFAULT_FACE_SUFFIX = ", clean eyes, clear detailed irises, delicate eyelashes, soft facial linework, same art style"
 DEFAULT_HAND_SUFFIX = "five natural fingers, clean hand anatomy, same art style"
 
 

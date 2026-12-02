@@ -27,11 +27,12 @@ def detect_safe(img_path):
         return {}
 
 
-def _dilate_alpha(a, W, H):
-    """二值稳固核心后外扩并轻量羽化，防止 02_body 发丝/饰品微移回贴时透出底板重影。"""
-    core = a.point(lambda v: 255 if v >= 96 else (0 if v <= 16 else v))
-    core = core.filter(ImageFilter.MaxFilter(17)).filter(ImageFilter.MaxFilter(11))
-    return core.filter(ImageFilter.GaussianBlur(max(3, int(min(W, H) * 0.005))))
+def _dilate_alpha(a, W, H, bh=None):
+    """按人物身高微扩并轻羽化，避免过宽外扩把高光背景拖进 02_body 重绘区产生白晕。"""
+    core = a.point(lambda v: 255 if v >= 112 else (0 if v <= 20 else v))
+    ref_h = float(bh or min(W, H))
+    core = core.filter(ImageFilter.MaxFilter(3 if ref_h < 1300 else 5))
+    return core.filter(ImageFilter.GaussianBlur(max(1, min(3, int(ref_h * 0.002)))))
 
 
 def _roi_birefnet_union(plate_path, sdp_m, W, H):
@@ -58,12 +59,16 @@ def _roi_birefnet_union(plate_path, sdp_m, W, H):
         if a.size != (rw, rh):
             a = a.resize((rw, rh), Image.LANCZOS)
         fg_pct = float((np.asarray(a) >= 96).mean()) * 100.0
-        if not (6.0 <= fg_pct <= 78.0):
+        if not (2.5 <= fg_pct <= 82.0):
             return None
-        a = _dilate_alpha(a, W, H)
+        a = _dilate_alpha(a, W, H, bh=bh)
         canvas = Image.new("L", (W, H), 0)
         canvas.paste(a, (rx0, ry0))
-        return ImageChops.lighter(sdp_m, canvas)
+        if (getattr(sdp_m, "info", None) or {}).get("humanoid_fallback"):
+            return canvas
+        sdp_core = sdp_m.filter(ImageFilter.MinFilter(7)) if min(bw, bh) >= 60 else sdp_m
+        sdp_core = ImageChops.darker(sdp_core, canvas.filter(ImageFilter.MaxFilter(11)))
+        return ImageChops.lighter(sdp_core, canvas)
     except Exception:
         return None
     finally:
@@ -77,16 +82,27 @@ def build_body_mask(plate_path, pose_json, W, H, cx_frac, gy_frac, ratio):
     sdp_fb = None
     if pose_json and os.path.isfile(pose_json):
         try:
-            m, cov = sbm.body_mask(pose_json, W, H, grow=1.22)
+            m, cov = sbm.body_mask(pose_json, W, H, grow=1.06)
+            is_fb = bool((getattr(m, "info", None) or {}).get("humanoid_fallback"))
             if m is not None and 1.0 <= cov <= 78.0:
                 merged = _roi_birefnet_union(plate_path, m, W, H)
                 if merged is not None:
                     mcov = float(np.asarray(merged).mean()) / 255.0 * 100.0
-                    print("[mask] BiRefNet+SDPose %.1f%%" % mcov, flush=True)
-                    return merged, "birefnet+sdpose", round(mcov, 2)
-                print("[mask] SDPose 骨架 %.1f%%" % cov, flush=True)
-                return m, "sdpose", round(cov, 2)
+                    strat_ok = "birefnet" if is_fb else "birefnet+sdpose"
+                    print("[mask] %s %.1f%%" % ("BiRefNet替换塌缩模板" if is_fb else "BiRefNet+SDPose", mcov), flush=True)
+                    return merged, strat_ok, round(mcov, 2)
+                if not is_fb and cov >= 2.2:
+                    print("[mask] SDPose 骨架 %.1f%%" % cov, flush=True)
+                    return m, "sdpose", round(cov, 2)
+                sdp_fb = (m, cov)
             if m is not None and 0.25 <= cov < 1.0:
+                merged = _roi_birefnet_union(plate_path, m, W, H)
+                if merged is not None:
+                    mcov = float(np.asarray(merged).mean()) / 255.0 * 100.0
+                    if mcov <= max(4.5, cov * 4.0):
+                        strat_ok = "birefnet" if is_fb else "birefnet+sdpose"
+                        print("[mask] %s %.2f%%" % ("BiRefNet替换塌缩小人" if is_fb else "BiRefNet+SDPose小人", mcov), flush=True)
+                        return merged, strat_ok, round(mcov, 2)
                 sdp_fb = (m, cov)
         except Exception as e:  # noqa: BLE001
             print("[mask] 骨架失败:", str(e)[:70], flush=True)
@@ -99,9 +115,17 @@ def build_body_mask(plate_path, pose_json, W, H, cx_frac, gy_frac, ratio):
         if a.size != (W, H):
             a = a.resize((W, H), Image.LANCZOS)
         cov = float(np.asarray(a).mean()) / 255.0 * 100.0
+        if sdp_fb is not None:
+            fb_arr = np.asarray(sdp_fb[0]) > 64
+            a_arr = np.asarray(a) > 64
+            overlap = bool((fb_arr & a_arr).any())
+            if not overlap or cov > max(4.5, sdp_fb[1] * 4.0):
+                print("[mask] 全图BiRefNet抓偏(%.1f%% vs 骨架%.2f%%)，改用SDPose小人框" % (cov, sdp_fb[1]), flush=True)
+                return sdp_fb[0], "sdpose_small", round(sdp_fb[1], 2)
         if (0.5 if sdp_fb is None else 1.8) <= cov <= 72.0:
             print("[mask] BiRefNet %.1f%%" % cov, flush=True)
-            return _dilate_alpha(a, W, H), "birefnet", round(cov, 2)
+            bb_a = a.getbbox()
+            return _dilate_alpha(a, W, H, bh=(bb_a[3] - bb_a[1]) if bb_a else None), "birefnet", round(cov, 2)
     except Exception as e:  # noqa: BLE001
         print("[mask] BiRefNet 跳过:", str(e)[:70], flush=True)
 
@@ -127,33 +151,32 @@ def face_box_from_pose(pose_json, W, H):
     pts, _, _ = sbm.load_pose(pose_json)
     if len(pts) < 18:
         return None
-
-    def pt(i):
-        x, y, s = pts[i]
-        return (x, y) if s > 0.18 and 0 <= x <= W and 0 <= y <= H else None
-
-    face_pts = [p for p in (pt(0), pt(14), pt(15), pt(16), pt(17)) if p]
-    if len(face_pts) < 2 and not (pt(0) or pt(1)):
+    anchor, torso_h, sw, _body_h, valid_face = sbm.head_scale_and_valid(pts, W, H, thr=0.18)
+    face_pts = [valid_face[i] for i in (0, 14, 15, 16, 17) if i in valid_face]
+    if len(face_pts) < 2 and 0 not in valid_face and anchor is None:
         return None
-    ears, eyes, rs, ls = [pt(16), pt(17)], [pt(14), pt(15)], pt(2), pt(5)
+    ears = [valid_face.get(16), valid_face.get(17)]
+    eyes = [valid_face.get(14), valid_face.get(15)]
     if ears[0] and ears[1]:
-        r = max(14.0, math.hypot(ears[0][0] - ears[1][0], ears[0][1] - ears[1][1]) * 0.95)
+        r = math.hypot(ears[0][0] - ears[1][0], ears[0][1] - ears[1][1]) * 0.95
     elif eyes[0] and eyes[1]:
-        r = max(14.0, math.hypot(eyes[0][0] - eyes[1][0], eyes[0][1] - eyes[1][1]) * 1.95)
-    elif rs and ls:
-        r = max(14.0, math.hypot(rs[0] - ls[0], rs[1] - ls[1]) * 0.42)
+        r = math.hypot(eyes[0][0] - eyes[1][0], eyes[0][1] - eyes[1][1]) * 1.95
+    elif sw > 0:
+        r = sw * 0.42
     else:
-        r = max(16.0, min(W, H) * 0.05)
+        r = min(W, H) * 0.05
+    r_floor = max(14.0, torso_h * 0.22 if torso_h > 12 else 0.0, sw * 0.36 if sw > 0 else 0.0)
+    r_ceil = min(max(36.0, torso_h * 0.55 if torso_h > 12 else min(W, H) * 0.10), W * 0.14, H * 0.11)
+    r = max(r_floor, min(r_ceil, r))
 
     if face_pts:
         cx = sum(p[0] for p in face_pts) / len(face_pts)
         cy = sum(p[1] for p in face_pts) / len(face_pts) - r * 0.08
     else:
-        neck = pt(1)
-        cx, cy = neck[0], neck[1] - r * 1.1
+        cx, cy = anchor[0], anchor[1] - r * 1.1
 
-    x0, y0 = int(max(0, cx - r * 1.15)), int(max(0, cy - r * 1.25))
-    x1, y1 = int(min(W, cx + r * 1.15)), int(min(H, cy + r * 1.05))
+    x0, y0 = int(max(0, cx - r * 1.15)), int(max(0, cy - r * 1.20))
+    x1, y1 = int(min(W, cx + r * 1.15)), int(min(H, cy + r * 0.78))
     bw, bh = x1 - x0, y1 - y0
     if bw < 14 or bh < 14:
         return None
@@ -197,12 +220,21 @@ def hand_boxes_from_pose(pose_json, W, H, face_box=None):
         if x0 <= 2 or y0 <= 2 or x1 >= W - 2 or y1 >= H - 2:
             continue
         score = max(p[2] for p in valid)
-        box = {"x": x0, "y": y0, "w": bw, "h": bh, "hand": label, "score": float(score)}
+        if score < 0.45 or len(valid) < 7 or span < 12.0:
+            continue
+        box = {"x": x0, "y": y0, "w": bw, "h": bh, "hand": label, "score": float(score), "points": len(valid)}
         poly = hp.hand_polygon(pose_json, label)
         if poly is not None:
             box["polygon"] = poly.reshape(-1, 2).tolist()
         out.append(box)
     out.sort(key=lambda b: -b["score"])
+    if len(out) == 2:
+        a, b = out[0], out[1]
+        ix = max(0, min(a["x"] + a["w"], b["x"] + b["w"]) - max(a["x"], b["x"]))
+        iy = max(0, min(a["y"] + a["h"], b["y"] + b["h"]) - max(a["y"], b["y"]))
+        min_area = float(max(1, min(a["w"] * a["h"], b["w"] * b["h"])))
+        if (ix * iy) / min_area >= 0.65 and a["score"] >= b["score"] * 1.25:
+            out = [a]
     return out[:2]
 
 
@@ -218,6 +250,8 @@ def apply_feet_shadow(img, pose_json, light="", strength=150):
     if not visible_feet:
         return img, 0
     out, fn = pd.feet_shadow(img, visible_feet, strength=int(strength))
+    import detail_refine
+    out = detail_refine.apply_foot_ao(out, visible_feet)
     if light in ("left", "right") and visible_feet:
         from PIL import ImageDraw
         fx = sum(p[0] for p in visible_feet) / len(visible_feet)
@@ -290,23 +324,10 @@ def run_b_stage(c, cur, steps_dir, char_loras, char_neg, mf, run_job, dedup_join
     return pre, mask, btxt, 0.52
 
 
-def upscale_plate_safe(plate_path, steps_dir, scale=1.5):
-    """L 流水线出板后安全扩充画幅（先走 mem_plan 卸底模跑 AnimeSharp，失败自动退回 Lanczos 防 OOM）。"""
-    im = Image.open(plate_path).convert("RGB")
-    W, H = im.size
-    if scale <= 1.01 or max(W, H) >= 1600:
-        return plate_path, W, H
-    nw = min(2048, max(512, (int(round(W * scale)) // 8) * 8))
-    nh = min(2048, max(512, (int(round(H * scale)) // 8) * 8))
-    sr = hp.sr_upscale(im)
-    base = sr if sr is not None else im
-    up = base.resize((nw, nh), Image.LANCZOS)
-    if sr is None:
-        up = up.filter(ImageFilter.UnsharpMask(radius=1.1, percent=30, threshold=2))
-    dst = os.path.join(steps_dir, "01b_upscaled.png")
-    up.save(dst)
-    print("[upscale] %dx%d -> %dx%d (%s)" % (W, H, nw, nh, "AnimeSharp" if sr is not None else "Lanczos"), flush=True)
-    return dst, nw, nh
+def upscale_plate_safe(plate_path, steps_dir, scale=1.5, max_side=2560, bg_detail="sr_blend"):
+    """薄转发至 detail_refine.upscale_plate_safe，保持向后兼容与单文件 <20KB。"""
+    import detail_refine
+    return detail_refine.upscale_plate_safe(plate_path, steps_dir, scale=scale, max_side=max_side, bg_detail=bg_detail)
 
 
 def proportion_cue(scene_text, char_text, ratio):
@@ -317,7 +338,10 @@ def proportion_cue(scene_text, char_text, ratio):
     if r <= 0:
         return ""
     joined = (str(scene_text or "") + " " + str(char_text or "")).lower()
-    if any(k in joined for k in ("close-up", "portrait", "upper body", "cowboy shot", "wide shot", "very wide", "distant view")):
+    if any(k in joined for k in ("close-up", "portrait", "upper body", "cowboy shot", "wide shot", "very wide", "distant view",
+                                 "telephoto", "low camera", "floor tilted", "worm's-eye", "camera placed on the ground",
+                                 "knee-height", "overhead", "top-down", "high angle", "eye-level",
+                                 "14mm", "85mm", "135mm", "fisheye", "tilt-shift", "macro", "framed by", "framed through")):
         return ""
     if r <= 0.22:
         cue = "very wide shot, full body standing, distant small figure, expansive scenery surrounding character"
@@ -364,3 +388,16 @@ def refine_hands_on_image(img_path, loras=None, seed=0, model=""):
         if fixed and os.path.isfile(cur):
             Image.open(cur).convert("RGB").save(img_path)
     return fixed
+
+
+def cap_loras(loras, max_total=1.55):
+    """多枚 LoRA 串联时按总权重上限等比收口，防止 3D 化/高光畸变。"""
+    items = [dict(x) for x in (loras or []) if isinstance(x, dict) and str(x.get("name") or "").strip()]
+    total = sum(max(0.0, float(x.get("weight") or 0.0)) for x in items)
+    if not items or max_total <= 0 or total <= max_total + 1e-6:
+        return items
+    scale = max_total / total
+    for x in items:
+        w = float(x.get("weight") or 0.0)
+        x["weight"] = round(w * scale, 3) if w > 0 else round(w, 3)
+    return items

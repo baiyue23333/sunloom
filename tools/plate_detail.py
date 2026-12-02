@@ -32,25 +32,30 @@ def load_pts(json_path):
 
 
 def feet_shadow(img, feet, strength=150):
-    """脚底接触阴影：每只脚一个椭圆。"""
+    """脚底接触阴影：按双脚聚类合并 6 个趾跟点，至多只绘 2 个轻量落地椭圆。"""
     if not feet:
         return img, 0
     W, H = img.size
+    valid = [(float(x), float(y), float(s)) for x, y, s in feet if s >= 0.15 and x >= 0 and y >= 0]
+    if not valid:
+        return img, 0
+    cluster_r = max(18.0, W * 0.042)
+    groups = []
+    for x, y, _s in sorted(valid, key=lambda t: t[0]):
+        if groups and abs(x - groups[-1][0][0]) <= cluster_r and abs(y - groups[-1][0][1]) <= cluster_r:
+            groups[-1].append((x, y))
+        else:
+            groups.append([(x, y)])
+    merged = [(sum(p[0] for p in g) / len(g), max(p[1] for p in g)) for g in groups[:2]]
     sh = Image.new("L", (W, H), 0)
     d = ImageDraw.Draw(sh)
-    n = 0
-    for x, y, s in feet:
-        if s < 0.15 or x < 0 or y < 0:
-            continue
-        rx, ry = max(14, int(W * 0.028)), max(5, int(H * 0.012))
-        d.ellipse((x - rx, y - ry * 0.4, x + rx, y + ry * 1.4), fill=strength)
-        n += 1
-    if not n:
-        return img, 0
-    sh = sh.filter(ImageFilter.GaussianBlur(max(6, int(H * 0.012))))
+    rx, ry = max(10, min(32, int(W * 0.015))), max(3, min(10, int(H * 0.005)))
+    for mx, my in merged:
+        d.ellipse((mx - rx, my - ry * 0.3, mx + rx, my + ry * 1.2), fill=strength)
+    sh = sh.filter(ImageFilter.GaussianBlur(max(4, min(14, int(H * 0.007)))))
     a = np.asarray(img).astype(np.float32)
-    a *= (1 - np.asarray(sh, dtype=np.float32)[..., None] / 255.0 * 0.75)
-    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)), n
+    a *= (1 - np.asarray(sh, dtype=np.float32)[..., None] / 255.0 * 0.45)
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)), len(merged)
 
 
 def darken_back(img, body_mask_path, factor=0.90):

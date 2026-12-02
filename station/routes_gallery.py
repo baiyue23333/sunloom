@@ -18,7 +18,15 @@ from pydantic import BaseModel
 from svc_paths import EXPORTS, IMAGE_EXTS, require_file, within
 
 import store
-from svc_recipes import _parse_png_recipe, add_recipe, mirror_score, recipe_from_png
+from svc_recipes import (
+    _parse_png_recipe,
+    add_recipe,
+    backfill_coop_recipes,
+    list_recipes_payload,
+    mirror_score,
+    recipe_from_coop_dir,
+    recipe_from_png,
+)
 from svc_state import (
     COOP_ROOTS,
     DRAFT_RE,
@@ -320,6 +328,9 @@ def api_recipe_backfill():
                 continue
             store.upsert_recipe(path, r)
             n += 1
+    cn, cs = backfill_coop_recipes(db, os.path.join(ROOT, "SD-Picture", "coop"))
+    n += cn
+    skipped += cs
     total = len(store.load_recipes())
     return {"ok": True, "recovered": n, "skipped": skipped, "total": total}
 
@@ -327,9 +338,15 @@ def api_recipe_backfill():
 @router.get("/api/recipe")
 def api_recipe(path: str):
     r = store.get_recipe(path)
+    if not r and os.path.isfile(path):
+        r = recipe_from_coop_dir(path)
     if not r:
         raise HTTPException(404, "这张图没有配方记录")
     r = dict(r)
+    if (r.get("mode") == "reproject" or r.get("manifest_path")) and not r.get("coop_blocks") and os.path.isfile(path):
+        fresh = recipe_from_coop_dir(path)
+        if fresh:
+            r.update(fresh)
     if not r.get("blocks_pos") or not r.get("blocks_neg"):
         pr = _parse_png_recipe(path) if os.path.isfile(path) else None
         if pr:
@@ -373,19 +390,8 @@ def api_recipes_export():
 
 
 @router.get("/api/recipes")
-def api_recipes(limit: int = 60):
-    db = store.load_recipes()
-    items, missing = [], 0
-    for path, r in db.items():
-        if not os.path.isfile(path):
-            missing += 1
-            continue
-        items.append({"path": path, "name": os.path.basename(path),
-                      "ts": r.get("ts", 0), "mode": r.get("mode", ""),
-                      "lora_n": len(r.get("loras") or []),
-                      "has_manifest": bool(r.get("manifest_path"))})
-    items.sort(key=lambda x: -x["ts"])
-    return {"total": len(items), "missing": missing, "items": items[:limit]}
+def api_recipes(limit: int = 60, kind: str = "all"):
+    return list_recipes_payload(limit=limit, kind=kind, coop_root=os.path.join(ROOT, "SD-Picture", "coop"))
 
 
 @router.post("/api/mask/save")

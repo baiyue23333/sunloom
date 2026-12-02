@@ -187,9 +187,15 @@ def run_job_with_pose2d(pose_img_path, prompt, negative, width, height, steps, c
     cf = os.environ.get("STATION_COMFY", os.environ.get("COMFY_API", "http://127.0.0.1:8188"))
     ts = f"{int(time.time() * 1000)}_{os.getpid()}"
     cn_name = f"2dpose_{prefix}_{ts}.png"
-    shutil.copy2(pose_img_path, os.path.join(comfy_paths.COMFY_IN, cn_name))
+    temp_in = [os.path.join(comfy_paths.COMFY_IN, cn_name)]
+    shutil.copy2(pose_img_path, temp_in[0])
 
     unet = model or "anima-base-v1.0.safetensors"
+    try:
+        import mem_plan
+        mem_plan.schedule("anima", unet=unet, reason="pose2d:" + str(prefix), context="coop")
+    except Exception:
+        pass
     g = {
         "1": {"class_type": "UNETLoader", "inputs": {"unet_name": unet, "weight_dtype": "default"}},
         "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_3_06b_base.safetensors", "type": "stable_diffusion", "device": "default"}},
@@ -199,14 +205,16 @@ def run_job_with_pose2d(pose_img_path, prompt, negative, width, height, steps, c
     }
     if ref_img_path:
         ref_name = f"2dref_{prefix}_{ts}.png"
-        Image.open(ref_img_path).convert("RGB").resize((int(width), int(height)), Image.LANCZOS).save(os.path.join(comfy_paths.COMFY_IN, ref_name))
+        temp_in.append(os.path.join(comfy_paths.COMFY_IN, ref_name))
+        Image.open(ref_img_path).convert("RGB").resize((int(width), int(height)), Image.LANCZOS).save(temp_in[-1])
         g["4"] = {"class_type": "LoadImage", "inputs": {"image": ref_name}}
         g["12"] = {"class_type": "ImageScale", "inputs": {"image": ["4", 0], "upscale_method": "lanczos", "width": int(width), "height": int(height), "crop": "center"}}
         g["13"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["12", 0], "vae": ["3", 0]}}
         lat_node = ["13", 0]
         if noise_mask_path and os.path.isfile(noise_mask_path):
             m_name = f"2dmask_{prefix}_{ts}.png"
-            Image.open(noise_mask_path).convert("L").resize((int(width), int(height)), Image.BILINEAR).save(os.path.join(comfy_paths.COMFY_IN, m_name))
+            temp_in.append(os.path.join(comfy_paths.COMFY_IN, m_name))
+            Image.open(noise_mask_path).convert("L").resize((int(width), int(height)), Image.BILINEAR).save(temp_in[-1])
             g["14"] = {"class_type": "LoadImageMask", "inputs": {"image": m_name, "channel": "red"}}
             g["15"] = {"class_type": "SetLatentNoiseMask", "inputs": {"samples": ["13", 0], "mask": ["14", 0]}}
             lat_node = ["15", 0]
@@ -244,18 +252,32 @@ def run_job_with_pose2d(pose_img_path, prompt, negative, width, height, steps, c
                                  headers={"Content-Type": "application/json"})
     pid = json.loads(urllib.request.urlopen(req, timeout=60).read())["prompt_id"]
     t0 = time.time()
-    while time.time() - t0 < timeout:
-        time.sleep(2)
-        h = json.loads(urllib.request.urlopen(cf + "/history/" + pid, timeout=60).read())
-        if pid in h:
-            ent = h[pid]
-            if ent.get("status", {}).get("status_str") != "success":
-                raise RuntimeError("2D Pose Comfy 失败: " + str(ent.get("status", {}).get("messages", []))[-300:])
-            for node in (ent.get("outputs") or {}).values():
-                for im in node.get("images", []):
-                    return os.path.join(comfy_paths.COMFY_OUT, im["filename"])
-            raise RuntimeError("2D Pose 未返回图片")
-    raise TimeoutError("2D Pose Comfy 超时")
+    est_s = max(25.0, float(steps) * max(0.35, float(denoise)) * 5.8)
+    last_p = -1.0
+    try:
+        while time.time() - t0 < timeout:
+            time.sleep(0.8 if (time.time() - t0) < 8.0 else 1.5)
+            h = json.loads(urllib.request.urlopen(cf + "/history/" + pid, timeout=60).read())
+            if pid in h:
+                ent = h[pid]
+                if ent.get("status", {}).get("status_str") != "success":
+                    raise RuntimeError("2D Pose Comfy 失败: " + str(ent.get("status", {}).get("messages", []))[-300:])
+                for node in (ent.get("outputs") or {}).values():
+                    for im in node.get("images", []):
+                        print("PROGRESS 1.00", flush=True)
+                        return os.path.join(comfy_paths.COMFY_OUT, im["filename"])
+                raise RuntimeError("2D Pose 未返回图片")
+            p_now = min(0.95, 0.18 + 0.77 * ((time.time() - t0) / est_s))
+            if p_now - last_p >= 0.04:
+                last_p = p_now
+                print("PROGRESS %.2f" % p_now, flush=True)
+        raise TimeoutError("2D Pose Comfy 超时")
+    finally:
+        for tp in temp_in:
+            try:
+                os.remove(tp)
+            except OSError:
+                pass
 
 
 def build_cogen_mask(fg, px, py, W, H, steps_dir):

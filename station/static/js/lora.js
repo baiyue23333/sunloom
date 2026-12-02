@@ -179,7 +179,7 @@ function isFlatProneArtist(name) {
 
 const LORA_DATA_ROLE_LABEL = {
   'painterly':      ['环境厚涂', 'env',    '0.50 偏写实硬朗；0.70 建筑清晰兼顾笔触；1.00 水面略糊'],
-  '@style_lora_b': ['弱 3D 风格', 'artist', '需 @style_lora_b；1.10 五官金饰最佳，1.30 暗部偏浓'],
+  '@style_lora_b': ['环境弱3D', 'env',    '需 @style_lora_b；1.00 合作环境质感稳，1.30 暗部偏浓'],
   'BlueArchive':    ['蔚蓝清亮', 'artist', '0.85 线条与肤色最通透；1.20 明显起雾发灰'],
   'Lucent':         ['柔光通透', 'artist', '0.75-0.80 柔光恰当；1.00+ 易过曝（缺人物词易出草稿）'],
   'artist_lora_b':         ['厚涂浓色', 'artist', '0.90 发丝光影饱满；1.15 暗部偏硬（修正旧值 0.31）'],

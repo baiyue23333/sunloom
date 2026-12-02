@@ -54,6 +54,16 @@ def _post_json(url, body, timeout=60):
         return json.loads(r.read().decode("utf-8"))
 
 
+def preclean_if_low(min_free_mb=4500, reason="preclean", mp=None):
+    """开跑大画幅扩散前若 Comfy 空闲显存偏低，先清模防溢出到 CPU 共享内存。"""
+    vf, _ = comfy_vram()
+    if vf is not None and vf < int(min_free_mb):
+        if mp is not None and hasattr(mp, "free_comfy"):
+            return mp.free_comfy(reason, unload_models=True)
+        return free_comfy(reason=reason, unload_models=True)
+    return False
+
+
 def free_comfy(reason="", unload_models=True):
     """请求站台释放 ComfyUI 显存；站台未起时直连 ComfyUI /free。"""
     ok, action = False, "manual_free" if unload_models else "soft_free"

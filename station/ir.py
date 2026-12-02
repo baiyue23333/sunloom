@@ -1,13 +1,5 @@
-
 # -*- coding: utf-8 -*-
-"""ir.py - 积木 -> 提示词 IR 的校验器。
-
-设计：积木不再是字符串拼接，而是带 role 的结构；校验器保证
-  ① 身份锁在
-  ② 服装与型态兼容
-  ③ 负向有底线且顺序正确
-  ④ 场景强时自动提示服装保护
-"""
+"""ir.py - 积木 -> 提示词 IR 校验器（身份锁 / 服装型态 / 负向底线 / 场景服装保护）。"""
 import json
 import os
 import re
@@ -46,35 +38,23 @@ ROLE_BY_PREFIX = [
 STRONG_SCENE_ROLES = {"scene"}
 
 _WORN = {"@DRAPE_WORN", "@DRAPE_REF", "@DRAPE_SLEEVES_ROLLED", "@DRAPE_CARDIGAN_TIED"}
-DRAPE_GARMENT = {
-    "slip": {"@DRAPE_OFF", "@DRAPE_CAPE", "@DRAPE_ELBOW", "@DRAPE_HOLD"},
-    "initial": _WORN,
-    "casual_knit": _WORN | {"@DRAPE_OFF"},
-    "school": _WORN,
-    "gala": _WORN | {"@DRAPE_OFF"},
-    "raincoat": _WORN | {"@DRAPE_CAPE"},
-    "gym": _WORN,
-    "winter": _WORN | {"@DRAPE_CAPE"},
-    "yukata": _WORN | {"@DRAPE_OFF"},
-    "smock": _WORN | {"@DRAPE_OFF"},
-    "maid": _WORN,
-    "swimsuit": _WORN,
-    "hanfu": _WORN | {"@DRAPE_OFF"},
-    "suit": _WORN,
-    "santa": _WORN,
-    "idol": _WORN,
-    "loungewear": _WORN,
-    "cheongsam": _WORN,
-    "overalls": _WORN,
-    "sundress": _WORN | {"@DRAPE_OFF"},
-}
-for _gk in ("maid", "swimsuit", "school", "school_bare", "gym", "pajama", "loungewear",
+DRAPE_GARMENT = {"slip": {"@DRAPE_OFF", "@DRAPE_CAPE", "@DRAPE_ELBOW", "@DRAPE_HOLD"}}
+for _gk in ("initial", "school", "school_bare", "gym", "maid", "swimsuit", "suit", "santa", "idol",
+            "loungewear", "cheongsam", "overalls", "pajama", "gothic_lolita", "sweet_lolita",
+            "magical_girl", "miko", "taisho_hakama", "steampunk", "jirai_kei", "nun_classic",
+            "ol_pencil_skirt", "flight_attendant", "mechanic_coveralls", "barista_apron",
+            "noir_cocktail", "nurse_classic_adult", "police_tactical",
             "apron_m", "gym_m", "hakama_m", "jersey_m", "jinbei_m", "swim_m", "yukata_m"):
     DRAPE_GARMENT[_gk] = _WORN
+for _gk in ("casual_knit", "gala", "yukata", "smock", "hanfu", "sundress"):
+    DRAPE_GARMENT[_gk] = _WORN | {"@DRAPE_OFF"}
+for _gk in ("raincoat", "winter", "academy_knight", "witch_atelier"):
+    DRAPE_GARMENT[_gk] = _WORN | {"@DRAPE_CAPE"}
 for _gk in ("denim_set", "hoodie_casual", "initial_fine_gala", "initial_fine_lite", "lab_coat",
-            "sailor_winter", "sunbloom", "sundress_floral"):
+            "sailor_winter", "sunbloom", "sundress_floral", "cyber_techwear", "nun_modern",
+            "trench_office", "cargo_workwear"):
     DRAPE_GARMENT[_gk] = _WORN | {"@DRAPE_OPEN_FRONT", "@DRAPE_BELT"}
-for _gk in ("cardigan_set", "initial_fine", "yukata_bare"):
+for _gk in ("cardigan_set", "initial_fine", "yukata_bare", "silk_nightgown"):
     DRAPE_GARMENT[_gk] = _WORN | {"@DRAPE_OFF", "@DRAPE_ELBOW", "@DRAPE_ONE_SHOULDER", "@DRAPE_ARMS"}
 _M_OUT = {"@DRAPE_M_OPEN", "@DRAPE_M_OPEN_COAT", "@DRAPE_M_COLLAR_UP", "@DRAPE_M_BELTED"}
 _M_TOP = {"@DRAPE_M_CUFF", "@DRAPE_M_TUCKED", "@DRAPE_M_HALF", "@DRAPE_M_UNBUTTONED", "@DRAPE_M_OVERSIZE", "@DRAPE_M_COLLAR_POPPED"}
@@ -84,15 +64,6 @@ for _gk in ("leather_m", "raincoat_m", "labcoat_m", "school_m", "suit_m", "tuxed
     DRAPE_GARMENT[_gk] = _WORN | _M_OUT | {"@DRAPE_M_CUFF", "@DRAPE_M_UNBUTTONED", "@DRAPE_M_COLLAR_POPPED"}
 for _gk in ("casual_m", "hoodie_m", "tracksuit_m", "uniform_m", "vest_m"):
     DRAPE_GARMENT[_gk] = _WORN | _M_TOP
-
-RULES_DOC = [
-    "身份：正向必须包含 @ID（或含身份锁的等价文本）",
-    "服装：@OUT_SLIP 与 @OUT_GENERIC 不能同时出现",
-    "型态：@DRAPE_* 必须与服装套装匹配（slip 用半脱系；initial/school/gym 用穿好系；gala/yukata/smock 可半脱）",
-    "负向：必须含 @NEG_BASE；若有手部动作，建议加 @NEG_HAND_ART",
-    "场景：场景块权重 > 1.15 时会被服装吃掉，建议同时加强服装或加 @NEG_FABRIC",
-]
-
 
 def role_of(token):
     for pre, role in ROLE_BY_PREFIX:
@@ -125,8 +96,10 @@ def validate(pos_blocks, neg_blocks, view=""):
 
     # ① 身份
     ID_WORDS = ("white hair", "silver hair", "two-tone eyes", "long hair ornament")
-    # 身份积木：@ID_F / @ID_MALE / @ID_SOFT… 与 @SINGLE / @SINGLE_M 都算
-    has_id = bool(view) or any(t.startswith(("@ID", "@SINGLE")) for t in pos_tokens) or any(
+    BACK_VIEW_TOKS = {"@CAM_BACKSIDE", "@CAM_BACK_FAR", "@POSE_F_BACK", "@POSE_M_WALK_AWAY"}
+    # 身份积木：@ID_F / @ID_MALE / @ID_SOFT… 与 @SINGLE / @SINGLE_M 都算；纯背影带 @BODY_* 也不强制含眼词 @ID
+    has_back_body = any(t in BACK_VIEW_TOKS for t in pos_tokens) and any(t.startswith("@BODY_") for t in pos_tokens)
+    has_id = bool(view) or has_back_body or any(t.startswith(("@ID", "@SINGLE")) for t in pos_tokens) or any(
         any(w in (x or "").lower() for w in ID_WORDS) for _, _, x in pos)
     if not has_id:
         errors.append({"code": "NO_IDENTITY", "msg": "缺身份锁 @ID，人物会漂",
@@ -310,7 +283,7 @@ def validate(pos_blocks, neg_blocks, view=""):
                            "fix": "换回同性别服装"})
 
     _v = (view or "").upper()
-    if _v.endswith("_BACK") or _v.endswith("_TQ_BACK") or _v.endswith("_BACKSIDE"):
+    if _v.endswith("_BACK") or _v.endswith("_TQ_BACK"):
         if "@LIGHT_WIN" in pos_tokens:
             warnings.append({"code": "BACK_FRONT_LIGHT", "msg": "背影用了正面光 @LIGHT_WIN",
                              "fix": "换成 @LIGHT_WIN_BACK"})
@@ -318,19 +291,11 @@ def validate(pos_blocks, neg_blocks, view=""):
             warnings.append({"code": "BACK_FACE_WORDS", "msg": "背影块里还有脸/眼词，容易转正面",
                              "fix": "删掉眼睛/脸相关描述"})
 
-    unknown = []
-    for _t in pos_tokens + [t for t, _w, _x in neg if t]:
-        if _t in _tk2:
-            continue
-        if _prompts.resolve_token(_t)[0] in _tk2:
-            continue
-        unknown.append(_t)
+    unknown = [t for t in pos_tokens + [x for x, _, _ in neg if x] if t not in _tk2 and _prompts.resolve_token(t)[0] not in _tk2]
     if unknown:
         errors.append({"code": "UNKNOWN_TOKEN", "msg": "词库里没有：" + "、".join(sorted(set(unknown))[:6]),
                        "fix": "删掉或换成库里的积木"})
-
-    misplaced = [t for t in [x for x, _w, _x in neg if x]
-                 if not t.startswith(("@NEG_", "@CROP_", "@STRIP_"))]
+    misplaced = [t for t, _, _ in neg if t and not t.startswith(("@NEG_", "@CROP_", "@STRIP_"))]
     if misplaced:
         errors.append({"code": "NEG_POS_MIX", "msg": "正向积木被放进负向：" + "、".join(misplaced[:6]),
                        "fix": "把它拖回正向"})
@@ -340,6 +305,11 @@ def validate(pos_blocks, neg_blocks, view=""):
         if _est > 1000:
             hints.append({"code": "PROMPT_LONG", "msg": "正向约 %d 字，后半段容易被忽略" % _est,
                           "fix": "压到 900 字以内：删重复的装饰与远景描述"})
+    except Exception:
+        pass
+    try:
+        import scene_logic
+        warnings.extend(scene_logic.validate_tokens(pos_tokens))
     except Exception:
         pass
 
@@ -355,15 +325,12 @@ EYE_ANY = r"\beye\b|\beyes\b|two-tone eyes|\bfringe\b|\bblush\b|\bsmile\b|\blips
 
 def check_view(text, view):
     """按视角块名检查眼睛/脸词是否矛盾。view 形如 @MIO_SIDE_R。"""
-    import re
-    v = (view or "").upper()
-    errs = []
+    v, errs = (view or "").upper(), []
     has_red = bool(re.search(EYE_RED, text, re.I))
     has_grey = bool(re.search(EYE_GREY, text, re.I))
     has_eye = bool(re.search(EYE_ANY, text, re.I))
-    if v.endswith("_BACK"):
-        if has_eye:
-            errs.append({"code": "EYES_IN_BACK", "msg": "背影块里出现脸/眼词，会把她转正面"})
+    if v.endswith("_BACK") and has_eye:
+        errs.append({"code": "EYES_IN_BACK", "msg": "背影块里出现脸/眼词，会把她转正面"})
     elif v.endswith("_SIDE_R"):
         if has_red:
             errs.append({"code": "EYE_COLOR_MISMATCH", "msg": "面朝画面右却写了红眼（红眼在画面左）"})
@@ -374,12 +341,10 @@ def check_view(text, view):
             errs.append({"code": "EYE_COLOR_MISMATCH", "msg": "面朝画面左却写了灰眼（灰眼在画面右）"})
         if not has_red:
             errs.append({"code": "EYE_MISSING", "msg": "面朝画面左应出现 red eye"})
-    elif v.endswith("_GLANCE_R"):
-        if has_red:
-            errs.append({"code": "EYE_COLOR_MISMATCH", "msg": "从右肩回眸应写 grey eye"})
-    elif v.endswith("_GLANCE_L"):
-        if has_grey:
-            errs.append({"code": "EYE_COLOR_MISMATCH", "msg": "从左肩回眸应写 red eye"})
+    elif v.endswith("_GLANCE_R") and has_red:
+        errs.append({"code": "EYE_COLOR_MISMATCH", "msg": "从右肩回眸应写 grey eye"})
+    elif v.endswith("_GLANCE_L") and has_grey:
+        errs.append({"code": "EYE_COLOR_MISMATCH", "msg": "从左肩回眸应写 red eye"})
     return errs
 
 
@@ -389,12 +354,7 @@ CONTACT = ("on", "against", "in", "at", "resting", "leaning", "hanging", "standi
 
 def check_props(text, window=10):
     """结构物件附近没有接触/位置词 → 悬空风险。"""
-    import re
     words = re.findall(r"[a-z]+", (text or "").lower())
-    errs = []
-    for i, w in enumerate(words):
-        if w in STRUCT_NOUNS:
-            seg = words[max(0, i - window): i + window]
-            if not any(c in seg for c in CONTACT):
-                errs.append({"code": "PROP_NO_CONTACT", "msg": "%s 附近没有接触/位置词，可能悬空" % w})
-    return errs
+    return [{"code": "PROP_NO_CONTACT", "msg": "%s 附近没有接触/位置词，可能悬空" % w}
+            for i, w in enumerate(words)
+            if w in STRUCT_NOUNS and not any(c in words[max(0, i - window): i + window] for c in CONTACT)]

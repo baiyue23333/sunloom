@@ -69,19 +69,19 @@ def render_anima(prompt, negative, lora, init, seed, denoise, size, steps=28, cf
 def render_sd15(prompt, negative, lora, init, seed, denoise, size, pose=None, steps=30, cfg=6.2,
                 cn_strength=0.8, lora_w=0.85, mask=None):
     w, h = size
+    model, clip_src = ["1", 0], ["1", 1]
     g = {
         "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": CKPT}},
-        "3": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt, "clip": ["2", 1]}},
-        "4": {"class_type": "CLIPTextEncode", "inputs": {"text": negative, "clip": ["2", 1]}},
         "5": {"class_type": "EmptyLatentImage", "inputs": {"width": w, "height": h, "batch_size": 1}},
         "8": {"class_type": "VAEDecode", "inputs": {"samples": ["7", 0], "vae": ["1", 2]}},
         "_out": ["8", 0],
     }
-    model = ["1", 0]
     if lora:
         g["2"] = {"class_type": "LoraLoader", "inputs": {"model": ["1", 0], "clip": ["1", 1], "lora_name": lora,
                                                          "strength_model": lora_w, "strength_clip": lora_w}}
-        model = ["2", 0]
+        model, clip_src = ["2", 0], ["2", 1]
+    g["3"] = {"class_type": "CLIPTextEncode", "inputs": {"text": prompt, "clip": clip_src}}
+    g["4"] = {"class_type": "CLIPTextEncode", "inputs": {"text": negative, "clip": clip_src}}
     pos, neg = ["3", 0], ["4", 0]
     latent = ["5", 0]
     cn_img = None

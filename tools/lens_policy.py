@@ -22,7 +22,7 @@ import prompts as plib
 
 # 1 类：局部精修阶段仍然成立的光学视角与表现形式（剪影/隔玻璃/镜反射等）
 _K1 = """
-@CAM_GROUND @CAM_KNEE @CAM_HIGH @CAM_HIGH_WIDE @CAM_LOW_WIDE @CAM_LOW_THREEQ
+@CAM_GROUND @CAM_KNEE @CAM_HIGH_WIDE @CAM_LOW_WIDE @CAM_LOW_THREEQ
 @CAM_LOW_FLOOR_TILT @CAM_WORM @CAM_OVERHEAD @CAM_TOP @CAM_TOPDOWN_SCENE @CAM_HIP
 @CAM_EYE @CAM_TELE @CAM_WIDE @CAM_DUTCH @CAM_DUTCH_CLOSE @CAM_ISOMETRIC
 @CAM_PROFILE @CAM_THREEQ @CAM_THREEQ_WIDE @CAM_SIDE_FAR @CAM_BACKSIDE @CAM_BACK_FAR
@@ -68,15 +68,50 @@ LOOK_AT_CAMERA_TOKS = _mk(_K5)
 # 明显侧/背机位：出现时抑制"看镜头"词
 SIDE_BACK_TOKS = {"@CAM_PROFILE", "@CAM_SIDE_FAR", "@CAM_BACKSIDE", "@CAM_BACK_FAR",
                   "@CAM_WAIST_SIDE", "@CAM_SIDE_TRACKING", "@CAM_THREEQ"}
+_SMALL_FIG_TOKS = {
+    "@COMP_VAST", "@COMP_FIGURE_SMALL", "@COMP_FIGURE_1_7", "@COMP_FIGURE_1_10",
+    "@COMP_MINIMAL", "@CAM_FULL_WIDE", "@CAM_ESTABLISH", "@CAM_SIDE_FAR", "@CAM_BACK_FAR",
+}
+_SHOT_SCALE_TOKS = _SMALL_FIG_TOKS | {
+    "@COMP_FIGURE_1_3", "@COMP_FIGURE_1_4", "@COMP_FILL", "@COMP_CROP", "@COMP_MACRO",
+    "@CAM_FULL", "@CAM_MEDIUM", "@CAM_BUST", "@CAM_COWBOY", "@CAM_CLOSEUP", "@CAM_EXTREME_CU",
+}
+_GROUND_LOW_TOKS = {"@CAM_REFLECTION_LOW", "@CAM_LOW_FLOOR_TILT", "@CAM_WORM", "@CAM_GROUND"}
+_PORTRAIT_CAM_TOKS = {"@CAM_TELE", "@CAM_FOCAL_85MM", "@CAM_FOCAL_135MM", "@CAM_DUTCH_CLOSE", "@CAM_SHOULDER", "@CAM_EYE"}
 # 未归类的 @CAM_/@COMP_ 一律当第 1 类（保守：两阶段都留）
-PLATE_BOOST = 1.25
-CANDID = "candid, natural orientation in scene, not looking at viewer"
+PLATE_BOOST = 1.10
+# 造框与强透视压扁类：出板保持 1.0（不强行 1.10 放大），仅靠前置位序生效
+NO_BOOST_TOKS = {
+    "@CAM_WINDOW", "@CAM_DOORWAY", "@CAM_TELE", "@CAM_LENS_FISHEYE",
+    "@COMP_FRAME", "@COMP_FRAMEINFRAME", "@COMP_V_FRAME", "@COMP_LAYERED_PORTAL",
+}
+CANDID = "candid three-quarter side view, head turned aside looking into the surroundings"
+_FRONTAL_POSE_SUBS = (
+    (re.compile(r"\bwalking\s+toward\s+the\s+viewer\b", re.I), "walking casually across the scene"),
+    (re.compile(r"\bstanding\s+straight\b", re.I), "standing naturally in a relaxed three-quarter stance"),
+    (re.compile(r"\bfacing\s+(?:the\s+viewer|forward|the\s+camera)\b", re.I), "angled in a three-quarter side view"),
+)
 LOOK_PHRASES = ("looking directly at the viewer", "looking at viewer",
                 "eye contact with viewer", "making eye contact")
+_LOOK_CLAUSE_RE = re.compile(
+    r"\b(?:look(?:ing)?|gaz(?:e|ing)|star(?:e|ing))\s+(?:directly\s+|upward\s+)*?(?:at|into)\s+the\s+(?:camera(?:\s+lens)?|viewer)\b|"
+    r"\beye contact with (?:the )?viewer\b|\btilts (?:her|his|the) face up toward the camera\b",
+    re.I,
+)
 _FACE_FULL = "from behind, back view"
 
-EYE_RED = re.compile(r"\bred[\s-]?eyes?\b", re.I)
-EYE_GREY = re.compile(r"\bgrey[\s-]?eyes?\b|\bgray[\s-]?eyes?\b", re.I)
+
+def _eye_pat(color_re):
+    return re.compile(
+        r"(?:\b(?:a|an|one)\s+)?(?:\b(?:left|right)\s+)?\b" + color_re
+        + r"(?:[\s-]+(?:left|right))?[\s-]?eyes?\b"
+        + r"(?:\s+on\s+the\s+(?:left|right)\s+side\s+of\s+the\s+image)?",
+        re.I,
+    )
+
+
+EYE_RED = _eye_pat(r"red")
+EYE_GREY = _eye_pat(r"gr[ae]y")
 EYE_ANY = re.compile(r"\b(?:eyes?|two-tone eyes|fringe|blush|lips|face)\b", re.I)
 _WRAP = re.compile(r"^\(\s*(.+?)\s*:\s*[\d.]+\s*\)$")
 _WEIGHT_GROUP = re.compile(r"^\(\s*(.+)\s*:\s*([+-]?[\d.]+)\s*\)$", re.S)
@@ -118,8 +153,9 @@ def _fmt(w):
 
 
 def phrase(tok, weight=1.0, boost=0.0):
-    """展开成带权短语：原权重 <1.05 时按 boost 提权，手调更高权重保留。"""
-    txt = (tokens().get(str(tok or "").upper()) or "").strip()
+    """展开成带权短语：默认权重(0.98~1.05)按 boost 提权；手动降权(<0.98)或高权(>1.05)原样保留。"""
+    t_up = str(tok or "").upper()
+    txt = (tokens().get(t_up) or "").strip()
     if not txt or txt == "\u200b":
         return ""
     try:
@@ -128,8 +164,9 @@ def phrase(tok, weight=1.0, boost=0.0):
         w = 1.0
     if w <= 0:
         w = 1.0
-    if boost and w <= 1.05:
-        w = float(boost)
+    eff_boost = 1.0 if t_up in NO_BOOST_TOKS else boost
+    if eff_boost and 0.98 <= w <= 1.05:
+        w = float(eff_boost)
     return txt if abs(w - 1.0) < 1e-6 else "(%s:%s)" % (txt, _fmt(w))
 
 
@@ -186,8 +223,25 @@ def build_lens_plan(cfg):
         "plate_drop": [x for x in plate_drop if x],
         "protect_fg_depth": bool(cls["fg"]),
         "suppress_look": suppress,
+        "allow_small_figure": any(t in _SMALL_FIG_TOKS for t, _w in items),
+        "enforce_subject_scale": bool(has_cam) and not any(t in _SHOT_SCALE_TOKS for t, _w in items),
         "candid": bool(auto) and not cls["look"] and not any(t.startswith("@GAZE_") for t, _w in items),
+        "natural_orient": not cls["look"],
     }
+
+
+def subject_anchor(plan, ratio=0.0):
+    """纯机位/焦段未指定占框比时按机位性质补主体与环境融合尺度锚点：贴地仰拍不覆盖低角度。"""
+    if float(ratio or 0) > 0 or not (plan or {}).get("enforce_subject_scale"):
+        return ""
+    keep = set(((plan or {}).get("classes") or {}).get("keep") or ())
+    if keep & _GROUND_LOW_TOKS:
+        return ""
+    if "@CAM_TELE" in keep:
+        return "telephoto knee-up environmental framing, subject naturally absorbed in the scene, background softly compressed"
+    if keep & _PORTRAIT_CAM_TOKS:
+        return "knee-up environmental framing, subject naturally occupied in the scene, background softly compressed"
+    return "natural candid environmental framing, figure integrated naturally into the surroundings, realistic human scale"
 
 
 def strip_phrases(text, phrases):
@@ -217,55 +271,94 @@ def strip_phrases(text, phrases):
     return strip_group(text)
 
 
+def _soften_frontal_pose(text):
+    out = text or ""
+    for pat, rep in _FRONTAL_POSE_SUBS:
+        out = pat.sub(rep, out)
+    return out
+
+
+def natural_orient_negatives(plan):
+    """未显式指定看镜头时，把盯镜抑制放进负向（绝不在正向写 not looking at viewer 触发粉红大象效应）。"""
+    if (plan or {}).get("natural_orient"):
+        return "looking at viewer, direct eye contact, staring at camera, frontal portrait pose"
+    return ""
+
+
 def plate_prompt(base, plan):
-    """把提权镜头短语插到最前（=质量词之后、@SET_* 场景长段之前）。"""
+    """把提权镜头短语与自然侧向引导插到最前排高注意力区，并净化迎面摆拍词。"""
     plan = plan or {}
     cue = plan.get("plate_cue") or ""
     base = strip_phrases(base or "", plan.get("plate_drop") or [])
-    if plan.get("suppress_look"):
+    if plan.get("suppress_look") or plan.get("natural_orient"):
         base = strip_phrases(base, LOOK_PHRASES)
-    result = slim.merge_neg(cue, base) if cue else base
-    return slim.merge_neg(result, CANDID) if plan.get("candid") else result
+        base = ", ".join(s for s in slim.split_clauses(base) if not _LOOK_CLAUSE_RE.search(s))
+        cue = ", ".join(s for s in slim.split_clauses(cue) if not _LOOK_CLAUSE_RE.search(s))
+        base = _soften_frontal_pose(base)
+    orient = CANDID if plan.get("candid") else (
+        "three-quarter side angle, naturally interacting with surroundings, gaze directed into the room"
+        if plan.get("natural_orient") else ""
+    )
+    return slim.merge_neg(cue, orient, base)
 
 
 def body_prompt(text, plan):
-    """02_body 用：去掉第 2/3/4 类；命中前景遮挡时一并压掉对视词。"""
+    """02_body 用：去掉第 2/3/4 类；非看镜头指令或命中前景遮挡时一并压掉对视词。"""
     out = strip_phrases(text or "", (plan or {}).get("body_drop") or [])
-    if (plan or {}).get("suppress_look"):
+    if (plan or {}).get("suppress_look") or (plan or {}).get("natural_orient"):
         out = strip_phrases(out, LOOK_PHRASES)
+        out = ", ".join(s for s in slim.split_clauses(out) if not _LOOK_CLAUSE_RE.search(s))
     return out
 
 
 def _drop_in_clause(seg, pat):
     s = pat.sub(" ", seg)
-    s = re.sub(r"[\s,;/&]*(?:\band\b)?[\s,;/&]*$", "", s.strip())
-    s = re.sub(r"^[\s,;/&]*(?:\band\b)?[\s,;/&]*", "", s)
+    s = re.sub(r"\btwo-tone eyes(?:\s+with)?\b", " ", s, flags=re.I)
+    s = re.sub(r"\bwith\s+and\b", " ", s, flags=re.I)
+    s = re.sub(r"\s*,\s*,+", ", ", s)
+    s = re.sub(r"[\s,;/&]*(?:\b(?:and|with)\b)?[\s,;/&]*$", "", s.strip(), flags=re.I)
+    s = re.sub(r"^[\s,;/&]*(?:\b(?:and|with)\b)?[\s,;/&]*", "", s, flags=re.I)
     return re.sub(r"\s{2,}", " ", s).strip(" ,;/&")
 
 
 def adapt_face_prompt(text, facing):
     """按 6 档朝向改修脸提示词：正脸全留；朝右去 red eye；朝左去 grey eye；背面全去五官。"""
     f = str(facing or "").strip().lower()
-    if not text or not f:
+    if not text or not f or f == "front":
         return text or ""
     if f == "back":
-        keep = [s for s in slim.split_clauses(text) if not EYE_ANY.search(_bare(s))]
-        return slim.merge_neg(", ".join(keep), _FACE_FULL)
-    if f.endswith("_right"):
+        pat = None
+    elif f == "profile_right":
         pat = EYE_RED
-    elif f.endswith("_left"):
+    elif f == "profile_left":
         pat = EYE_GREY
     else:
         return text
-    out = []
-    for seg in slim.split_clauses(text):
-        if not pat.search(_bare(seg)):
-            out.append(seg)
-            continue
-        cleaned = _drop_in_clause(seg, pat)
-        if cleaned:
-            out.append(cleaned)
-    return ", ".join(out)
+
+    def walk(value):
+        out = []
+        for seg in slim.split_clauses(value):
+            w = _WEIGHT_GROUP.match(seg.strip())
+            if w:
+                inner = walk(w.group(1))
+                if inner:
+                    out.append("(%s:%s)" % (inner, w.group(2)))
+                continue
+            if pat is None:
+                if not EYE_ANY.search(_bare(seg)):
+                    out.append(seg)
+            elif re.fullmatch(r"two-tone eyes", _bare(seg), re.I):
+                continue
+            elif not pat.search(_bare(seg)):
+                out.append(seg)
+            else:
+                cleaned = _drop_in_clause(seg, pat)
+                if cleaned:
+                    out.append(cleaned)
+        return ", ".join(out)
+
+    res = walk(text)
+    return slim.merge_neg(res, _FACE_FULL) if f == "back" else res
 
 
 FACING_CUE = {

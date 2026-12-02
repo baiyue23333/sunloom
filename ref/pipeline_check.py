@@ -110,10 +110,10 @@ def run_checks():
     # 2 服装
     try:
         g = (ch or {}).get("garments") or {}
-        ok = all(k in g and g[k].get("prompt") for k in ("slip", "casual_knit"))
+        ok = all(k in g and g[k].get("prompt") for k in ("slip", "initial"))
         add("garments", "两套服装", ok,
-            "slip %d 字符 / casual_knit %d 字符" % (len(g.get("slip", {}).get("prompt", "")),
-                                                len(g.get("casual_knit", {}).get("prompt", ""))),
+            "slip %d 字符 / initial %d 字符" % (len(g.get("slip", {}).get("prompt", "")),
+                                                len(g.get("initial", {}).get("prompt", ""))),
             "在 词库→服装 补全文案后保存")
     except Exception as e:
         add("garments", "两套服装", False, str(e), "检查 ref/character.json 的 garments")

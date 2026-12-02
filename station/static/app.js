@@ -135,6 +135,7 @@ function bindArtistHover(sel, kind) {
       ((refCard || thumbs) ? '<div class="ah-thumbs' + (hasRef ? ' has-ref' : '') + '">' + refCard + thumbs + '</div>' : '<div class="ah-empty">样张生成中，稍后悬停再看</div>') +
       '<ul class="ah-advice">' + adv + '</ul>';
     document.body.appendChild(card);
+    if (typeof hideTip === 'function') hideTip();
     const clamp = () => {
       if (!card) return;
       const w = card.offsetWidth, h = card.offsetHeight;
@@ -254,7 +255,7 @@ function bindSubgroupEditor() {
 async function boot() {
   const b = await api('/api/bootstrap');
   S.tokens = b.tokens; S.notes = b.notes || {}; S.loraMeta = b.lora_meta || {}; S.tokenMeta = b.token_meta || {}; S.aliases = b.aliases || {}; S.taxonomy = b.taxonomy || {}; S.garments = b.garments; S.comfy = b.comfy;
-  S.datasets = b.datasets; S.loraFiles = b.loras; S.models = b.models || []; S.sd15Models = b.sd15_models || []; S.loraRoles = b.lora_roles || {}; S.envExclude = b.env_exclude || [];
+  S.datasets = b.datasets; S.loraFiles = b.loras; S.models = b.models || []; S.sd15Models = b.sd15_models || []; S.loraRoles = b.lora_roles || {}; S.sceneKnowledge = b.scene_knowledge || {}; S.envExclude = b.env_exclude || [];
   S.defaults = b.defaults; S.paths = b.paths;
   $('#pill-comfy').textContent = b.comfy.up ? ('ComfyUI ' + b.comfy.version) : 'ComfyUI 未启动';
   $('#pill-comfy').className = 'pill ' + (b.comfy.up ? 'ok' : 'bad');
@@ -363,14 +364,24 @@ async function boot() {
   }
   const sfix = document.querySelector('#btn-smartfix');
   if (sfix) sfix.onclick = fixFlow;
+  const pulseRandBtn = btn => {
+    if (!btn) return;
+    btn.classList.remove('rolling');
+    void btn.offsetWidth;
+    btn.classList.add('rolling');
+    clearTimeout(btn._rollT);
+    btn._rollT = setTimeout(() => btn.classList.remove('rolling'), 440);
+  };
   const randBtn = document.querySelector('#btn-random');
   if (randBtn) randBtn.onclick = () => {
+    pulseRandBtn(randBtn);
     S._coopRouting = false;
     try { randomCompose(); } finally { S._coopRouting = true; }
     setTimeout(coopAfterGlobalEdit, 0);
   };
   const rsBtn = document.querySelector('#btn-rand-scene');
   if (rsBtn) rsBtn.onclick = () => {
+    pulseRandBtn(rsBtn);
     if (S.coopOn && typeof coopToGlobal === 'function') coopToGlobal();
     S._coopRouting = false;
     try { randomSceneOnly(); } finally { S._coopRouting = true; }
@@ -378,6 +389,7 @@ async function boot() {
   };
   const roBtn = document.querySelector('#btn-rand-outfit');
   if (roBtn) roBtn.onclick = () => {
+    pulseRandBtn(roBtn);
     if (S.coopOn && typeof coopToGlobal === 'function') coopToGlobal();
     S._coopRouting = false;
     try { randomOutfitOnly(); } finally { S._coopRouting = true; }
@@ -385,6 +397,7 @@ async function boot() {
   };
   const rpBtn = document.querySelector('#btn-rand-pose');
   if (rpBtn) rpBtn.onclick = () => {
+    pulseRandBtn(rpBtn);
     if (S.coopOn && typeof coopToGlobal === 'function') coopToGlobal();
     S._coopRouting = false;
     try { randomPoseOnly(); } finally { S._coopRouting = true; }
@@ -392,6 +405,7 @@ async function boot() {
   };
   const rcBtn = document.querySelector('#btn-rand-cam');
   if (rcBtn) rcBtn.onclick = () => {
+    pulseRandBtn(rcBtn);
     if (S.coopOn && typeof coopToGlobal === 'function') coopToGlobal();
     S._coopRouting = false;
     try { randomCamOnly(); } finally { S._coopRouting = true; }
@@ -501,8 +515,10 @@ const SUBGROUP_DEFS = {
   acc: [
     { label: '发夹/发簪', color: '#d98c72', tokens: ['@PIN_MOON','@PIN_FEATHER','@PIN_HEART','@PIN_CROSS','@PIN_PEARL','@HAIRPIN_ROSE','@HAIRPIN_STAR'] },
     { label: '帽饰/发夹造型', color: '#a78bd6', tokens: ['@BERET','@MINI_TOPHAT','@HEADBAND_PEARL','@RIBBON_BOW','@FLOWER_CROWN','@CLIP_CAT_EAR','@CLIP_BUTTERFLY','@ACC_F_STRAW_HAT'] },
-    { label: '眼镜/颈饰', color: '#7aa2d6', tokens: ['@ACC_GLASSES_ROUND','@ACC_GLASSES_RECT','@ACC_SCARF_LOOSE','@ACC_F_CHOKER','@ACC_F_RIBBON_CHOKER','@ACC_F_EARRINGS'] },
-    { label: '男性日常配饰', color: '#7fc79a', tokens: ['@ACC_M_WATCH','@ACC_M_BELT','@ACC_M_TIEBAR','@ACC_M_CROSSBODY','@ACC_M_SUNGLASSES','@ACC_M_SCARF','@ACC_M_CAP','@ACC_M_BEANIE','@ACC_M_GLOVES','@ACC_M_EARRING','@ACC_M_EARCUFF','@ACC_M_BROOCH','@ACC_M_NECKLACE','@ACC_M_RING','@ACC_M_POCKET_SQUARE','@ACC_M_SILVER_CHAIN'] },
+    { label: '眼镜/颈饰', color: '#7aa2d6', tokens: ['@ACC_GLASSES_ROUND','@ACC_GLASSES_RECT','@ACC_MONOCLE','@ACC_HALF_RIM_GLASSES','@ACC_TINTED_SHADES','@ACC_SCARF_LOOSE','@ACC_F_CHOKER','@ACC_F_RIBBON_CHOKER','@ACC_F_BELL_CHOKER','@ACC_F_LACE_COLLAR','@ACC_F_JABOT_PIN','@ACC_F_PEARL_BODYCHAIN','@ACC_SILK_ASCOT','@ACC_CROSS_PENDANT','@ACC_F_EARRINGS'] },
+    { label: '披肩/臂手', color: '#d9b268', tokens: ['@ACC_F_BOLERO_CAPELET','@ACC_FUR_STOLE','@ACC_F_LACE_GLOVES','@ACC_F_DETACHED_SLEEVES','@ACC_FINGERLESS_GLOVES','@ACC_ARM_WARMERS','@ACC_RIBBON_ARMBAND'] },
+    { label: '腰饰/包袋', color: '#6fc2c9', tokens: ['@ACC_F_CORSET_BELT','@ACC_CHAIN_WAIST_BELT','@ACC_WAIST_RIBBON_SASH','@ACC_SATCHEL_HARNESS','@ACC_POCKET_WATCH_CHAIN','@ACC_MINI_CROSSBODY','@ACC_F_HEART_POUCH','@ACC_CANVAS_TOTE','@ACC_TECH_SLING'] },
+    { label: '男性日常配饰', color: '#7fc79a', tokens: ['@ACC_M_WATCH','@ACC_M_BELT','@ACC_M_TIEBAR','@ACC_M_CROSSBODY','@ACC_M_SUNGLASSES','@ACC_M_SCARF','@ACC_M_CAP','@ACC_M_BEANIE','@ACC_M_GLOVES','@ACC_M_EARRING','@ACC_M_EARCUFF','@ACC_M_BROOCH','@ACC_M_NECKLACE','@ACC_M_RING','@ACC_M_POCKET_SQUARE','@ACC_M_SILVER_CHAIN','@ACC_M_ARM_GARTERS','@ACC_M_SUSPENDERS'] },
   ],
   weapon: [
     { label: '冷兵器', color: '#d98c72', tokens: ['@WEAPON_SWORD','@WEAPON_KATANA','@WEAPON_DAGGER','@WEAPON_TWIN_DAGGERS','@WEAPON_SPEAR','@WEAPON_HALBERD','@WEAPON_SCYTHE','@WEAPON_CHAIN','@WEAPON_GREATSWORD','@WEAPON_THROWING_KNIVES'] },
@@ -595,10 +611,10 @@ function tintAttrs(name) {
 
 /* 服装子分组（2026-11-08） */
 const OUTFIT_FAMILY = {
-  '日常便服': ['casual_knit','hoodie_casual','denim_set','cardigan_set','overalls','loungewear','sundress','sundress_floral','pajama','initial_fine_lite'],
-  '校园制服': ['school','school_bare','sailor_winter','gym','lab_coat','smock'],
-  '正式礼服': ['gala','initial_fine','initial_fine_gala','cheongsam','hanfu','suit','idol'],
-  '主题造型': ['maid','santa','swimsuit','yukata','yukata_bare','raincoat','winter'],
+  '日常便服': ['casual_knit','hoodie_casual','denim_set','cardigan_set','overalls','loungewear','sundress','sundress_floral','pajama','initial_fine_lite','jirai_kei','cyber_techwear','mechanic_coveralls','cargo_workwear','silk_nightgown'],
+  '校园制服': ['school','school_bare','sailor_winter','gym','lab_coat','smock','taisho_hakama','academy_knight'],
+  '正式礼服': ['gala','initial_fine','initial_fine_gala','cheongsam','hanfu','suit','idol','nun_modern','ol_pencil_skirt','trench_office','flight_attendant','noir_cocktail'],
+  '主题造型': ['maid','santa','swimsuit','yukata','yukata_bare','raincoat','winter','gothic_lolita','sweet_lolita','magical_girl','miko','witch_atelier','steampunk','nun_classic','barista_apron','nurse_classic_adult','police_tactical'],
   '默认套装': ['initial'],
   '散件': []
 };
@@ -1199,23 +1215,28 @@ function companionsOf(token) {
 
 const SINGLE_BLOCK_RE = /^@(ID|SINGLE|BODY_|FACE_|STYLE_|LIGHT_|CAM_|SET_|OUT_|TIME_|COMP_|POSE_|MOOD_|GAZE_)/;
 
-function blockChipHtml(b, lane) {
+function blockChipHtml(b, lane, opts) {
+  opts = opts || {};
+  const ro = !!opts.readonly;
   const body = b.token ? '<span class="tk">' + esc(b.token) + '</span>'
     : '<span class="txt">' + esc(b.text || '（空）') + '</span>';
   const cat = b.token ? tokenCat(b.token) : 'custom';
   const scCls = (b.token && /^@SET_/.test(b.token)) ? ' sc-' + (setScaleOf(b.token) === '小' ? 'small' : setScaleOf(b.token) === '中' ? 'medium' : 'large') : '';
   const relX = b.token && (S.rel || {})[b.token] === 'X';
   const en = b.enabled !== false;
+  const w = b.weight === undefined ? 1 : b.weight;
+  const idAttr = b.id !== undefined ? ' data-id="' + esc(b.id) + '"' : '';
   return '<div class="chip' + scCls + ' ' + (lane === 'positive' ? 'pos' : 'neg') + (en ? '' : ' off') +
-    (relX ? ' rel-x' : '') +
-    '" draggable="true" data-id="' + esc(b.id) + '" data-lane="' + lane + '" data-cat="' + cat + '"' +
+    (relX ? ' rel-x' : '') + (ro ? ' ro' : '') +
+    '"' + (ro ? '' : ' draggable="true"') + idAttr + ' data-lane="' + lane + '" data-cat="' + cat + '"' +
     (b.token ? tintAttrs(b.token) : '') +
     (b.token ? ' data-token="' + esc(b.token) + '"' : '') + '>' +
-    '<span class="grab">⠿</span>' +
-    '<button type="button" class="on" data-toggle="' + esc(b.id) + '" data-lane="' + lane + '">' + (en ? '●' : '○') + '</button>' +
+    (ro ? '' : '<span class="grab">⠿</span>' +
+      '<button type="button" class="on" data-toggle="' + esc(b.id) + '" data-lane="' + lane + '">' + (en ? '●' : '○') + '</button>') +
     body +
-    '<input type="number" step="0.05" min="0" max="3" value="' + (b.weight === undefined ? 1 : b.weight) + '" data-weight="' + esc(b.id) + '" data-lane="' + lane + '" title="权重">' +
-    '<button type="button" class="x" data-del="' + esc(b.id) + '" data-lane="' + lane + '">×</button>' +
+    (ro ? '<input type="number" value="' + w + '" readonly tabindex="-1" title="权重">'
+        : '<input type="number" step="0.05" min="0" max="3" value="' + w + '" data-weight="' + esc(b.id) + '" data-lane="' + lane + '" title="权重">' +
+          '<button type="button" class="x" data-del="' + esc(b.id) + '" data-lane="' + lane + '">×</button>') +
     '</div>';
 }
 
@@ -2316,11 +2337,17 @@ function coopFillLoras() {
     try { env.innerHTML = loraOptionsHtml(cur); } finally { S._anyBase = false; S._envOnly = false; }
     const list = [].map.call(env.options, o => o.value).filter(Boolean);
     if (!list.includes(cur)) {
-      const hit = list.find(f => /painterly|bg_detailer|impasto/i.test(f)) || list[0] || '';
+      const hit = list.find(f => /style_lora_b/i.test(f)) || list.find(f => /painterly|bg_detailer|impasto/i.test(f)) || list[0] || '';
       env.value = hit;
     }
   }
   if (typeof renderStyleLoraOptions === 'function') renderStyleLoraOptions();
+  const charSel = document.querySelector('#style-lora');
+  if (charSel && !charSel.value) {
+    const chList = [].map.call(charSel.options, o => o.value).filter(Boolean);
+    const chHit = chList.find(f => /style_lora_a/i.test(f)) || '';
+    if (chHit) charSel.value = chHit;
+  }
   coopSyncWeightInputs();
 }
 
@@ -2338,6 +2365,12 @@ function coopSyncWeightInputs() {
 }
 
 let coopTimer = null;
+function fmtCoopSec(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  if (s < 60) return s + 's';
+  const m = Math.floor(s / 60), r = s % 60;
+  return m + ':' + (r < 10 ? '0' : '') + r;
+}
 function coopPoll() {
   const epoch = CoopLaunch.epoch;
   api('/api/coop/status').then(r => {
@@ -2345,33 +2378,48 @@ function coopPoll() {
     const st = $('#run-status');
     const STATUS_CN = { idle: '就绪', starting: '准备中', running: '运行中', done: '完成', error: '失败' };
     const active = r.status === 'running' || r.status === 'starting';
-    if ($('#run-btn')) $('#run-btn').disabled = active;
-    if (st) st.textContent = (r.status === 'running'
-      ? (r.phase || '运行中') + ' · ' + Math.round((r.progress || 0) * 100) + '% · ' + r.elapsed + 's'
-      : (STATUS_CN[r.status] || r.status));
+    const phaseTxt = r.phase_step || r.phase || '运行中';
     const pct = Math.round((r.progress || 0) * 100) + '%';
+    const elTxt = fmtCoopSec(r.elapsed || 0);
+    const hasLeft = Number.isFinite(Number(r.eta_left)) && Number(r.eta_left) > 0;
+    const totTxt = fmtCoopSec(r.eta_total || 260);
+    const leftTxt = hasLeft ? ('剩余 ~' + fmtCoopSec(r.eta_left)) : '收尾中…';
+    if ($('#run-btn')) $('#run-btn').disabled = active;
+    if (st) {
+      if (r.status === 'running') {
+        st.textContent = '合作模式 · ' + phaseTxt + ' · ' + pct + ' · 已用 ' + elTxt + ' · ' + leftTxt;
+      } else if (r.status === 'starting') {
+        st.textContent = '合作模式 · 准备中 · 标准约 ' + totTxt;
+      } else {
+        st.textContent = (STATUS_CN[r.status] || r.status);
+      }
+    }
     const rb = $('#run-bar'); if (rb) rb.style.width = pct;
-    const fl = $('#coop-float'), fbar = $('#coop-float-bar'), fph = $('#coop-float-phase'), fpc = $('#coop-float-pct');
+    const fl = $('#coop-float'), fbar = $('#coop-float-bar'), fph = $('#coop-float-phase'), fpc = $('#coop-float-pct'), feta = $('#coop-float-eta');
     if (fl) {
       if (active) {
         fl.hidden = false;
-        if (fph) fph.textContent = '合作模式 · ' + (r.phase || '运行中');
+        if (fph) fph.textContent = '合作模式 · ' + (r.status === 'starting' ? '准备中' : phaseTxt);
         if (fpc) fpc.textContent = pct;
         if (fbar) fbar.style.width = pct;
+        if (feta) feta.innerHTML = r.status === 'starting'
+          ? '<span>已用 0s</span><span>标准 ~' + totTxt + '</span>'
+          : '<span>已用 ' + elTxt + '</span><span>' + leftTxt + '</span>';
       } else if (r.status === 'done') {
         if (fph) fph.textContent = '合作模式 · 完成';
         if (fpc) fpc.textContent = '100%';
         if (fbar) fbar.style.width = '100%';
-        setTimeout(() => { const x = $('#coop-float'); if (x) x.hidden = true; }, 4000);
+        if (feta) feta.innerHTML = '<span>总耗时 ' + elTxt + '</span><span>标准 ~' + totTxt + '</span>';
+        setTimeout(() => { const x = $('#coop-float'); if (x) x.hidden = true; }, 4500);
       } else if (r.status === 'error') {
         if (fph) fph.textContent = '合作模式 · 失败';
+        if (feta) feta.innerHTML = '<span>已用 ' + elTxt + '</span><span>查看日志</span>';
         setTimeout(() => { const x = $('#coop-float'); if (x) x.hidden = true; }, 6000);
       }
     }
-    if (st && r.status === 'running') st.textContent = '合作模式 · ' + (r.phase || '') + ' · ' + pct;
     if (r.status === 'done' && r.image) {
       if (rb) rb.style.width = '100%';
-      if (st) st.textContent = '合作模式 · 完成 · ' + (r.elapsed || 0) + 's';
+      if (st) st.textContent = '合作模式 · 完成 · 总耗时 ' + elTxt;
       if (coopTimer) { clearInterval(coopTimer); coopTimer = null; }
       if (S._coopShownPath !== r.image) {
         S._coopShownPath = r.image;
@@ -2676,7 +2724,7 @@ function coopPromptOf(lane) {
 function coopLightFromBlocks() {
   const c = coopEnsure();
   const toks = (c.commonPos || []).concat(c.envPos || []).map(b => String(b.token || '')).join(' ');
-  if (/@LIGHT_BACK/.test(toks)) return 'back';
+  if (/@LIGHT_(?:BACK|WIN_BACK|RIM)/.test(toks)) return 'back';
   if (/@LIGHT_TOP/.test(toks)) return 'top';
   return 'left';
 }
@@ -2873,7 +2921,7 @@ function coopLensSpec() {
 function coopPipelineNow() {
   const fam = String(($('#coop-pipeline') || {}).value || 'a').toLowerCase();
   if (fam !== 'b') return fam || 'a';
-  return String(($('#coop-b-variant') || {}).value || 'b_lens').toLowerCase() || 'b_lens';
+  return String(($('#coop-b-variant') || {}).value || 'the_final').toLowerCase() || 'the_final';
 }
 
 function coopNumber(value, fallback) {
@@ -2911,19 +2959,37 @@ function coopStartReal() {
   const blocks = rawChr.length
     ? rawChr
     : [{ id: uid(), token: '', text: '1girl, solo, full body standing', weight: 1, enabled: true }];
-  const handPicked = rawChr.concat(c.envPos || []).filter(b => /^@(HAND|HOLD|WEAPON|INSTR)/i.test(String(b.token || '')));
   // L2 分阶段裁剪：出板只留人物轮廓摘要；02 人物去掉场景词；03 修脸只留身份脸/眼/发饰 + 情绪/视线
   const tokOf = b => String((b && b.token) || '');
+  const _isInteractiveProp = b => {
+    const t = tokOf(b).toUpperCase();
+    return /^@(HOLD|WEAPON|INSTR)_/.test(t) || t === '@OBJ_UMBRELLA_OPEN' ||
+      /^@PROP_(BOOK|SKETCHBOOK|BRUSH|PALETTE|CANVAS|CAMERA|INSTANT_CAMERA|VINYL|VIOLIN|LANTERN|UMBRELLA|BALLOON|SUNFLOWER|PAPER_BAG_FLOWER|LETTER|POSTCARD|HEADPHONES)$/.test(t);
+  };
+  const handPicked = rawChr.concat(c.envPos || []).filter(b => /^@(HAND|HOLD|WEAPON|INSTR)/i.test(tokOf(b)) || _isInteractiveProp(b));
+  const interactiveProps = (c.envPos || []).concat(rawChr).filter(b => b && b.enabled !== false && _isInteractiveProp(b));
+  const _idlePoseRe = /^@(POSE_F_HANDS_CLASP|POSE_F_ARMS_CROSSED|POSE_M_ARMS_CROSSED|POSE_M_ARMS_AKIMBO)$/i;
+  const _propBackRe = /^@(POSE_F_BACK|POSE_M_WALK_AWAY|POSE_F_LIE|POSE_F_LIE_BACK|POSE_F_LOOK_BACK|POSE_F_QUIET_TURN|POSE_M_LOOK_BACK)$/i;
+  const _idleTextRe = /\b(?:arms held loosely at (?:her|his|the) sides|arms at (?:her|his|the) sides)\b/i;
+  const baseChr = interactiveProps.length
+    ? blocks.filter(b => !_idlePoseRe.test(tokOf(b)) && !_propBackRe.test(tokOf(b)) && !_idleTextRe.test(String((b && b.text) || '')))
+    : blocks;
   const extraChr = reprojExtraChar();
   const extraNeg = extraChr.filter(b => /^@NEG_/i.test(tokOf(b)));
   const allNeg = merge(merge(cneg, c.chrNeg), extraNeg);
   const isGarmentNeg = t => /^@NEG_/.test(t) && !!(S.tokens && S.tokens['@OUT_' + t.slice(5)]);
   const negChar = allNeg.filter(b => !REPROJ_L2.sceneNeg.test(tokOf(b)));
   const negFace = negChar.filter(b => !REPROJ_L2.faceNegDrop.test(tokOf(b)) && !isGarmentNeg(tokOf(b)));
-  // b_lens 不再预先删光镜头/构图/表现词（由后端 lens_policy 分阶段调度），其余管线保持原过滤
-  const charBlocks = merge(merge(pipeNow === 'b_lens' ? cpos : coopCharCommon(cpos), blocks), extraChr.filter(b => !/^@NEG_/i.test(tokOf(b))));
+  // b_lens / the_final 不再预先删光镜头/构图/表现词（由后端 lens_policy 分阶段调度），其余管线保持原过滤；手持/乐器道具同步进 02_body
+  const isLensLike = (pipeNow === 'b_lens' || pipeNow === 'the_final');
+  const charBlocks = merge(merge(isLensLike ? cpos : coopCharCommon(cpos), merge(baseChr, interactiveProps)), extraChr.filter(b => !/^@NEG_/i.test(tokOf(b))));
   const bodyChar = charBlocks.filter(b => !REPROJ_L2.bodyDrop.test(tokOf(b)));
-  const plateChar = bodyChar.filter(b => !REPROJ_L2.plateDrop.test(tokOf(b)));
+  const _plateDropCat = b => {
+    const t = tokOf(b).toUpperCase();
+    return /^(cam|comp|light|atmo|time)$/i.test(tokenCat(t)) || /^@(CAM|COMP|LIGHT|BG|ATMO|TIME)_/.test(t);
+  };
+  const plateChar = merge(merge(baseChr, interactiveProps), extraChr.filter(b => !/^@NEG_/i.test(tokOf(b))))
+    .filter(b => !REPROJ_L2.bodyDrop.test(tokOf(b)) && !REPROJ_L2.plateDrop.test(tokOf(b)) && !_plateDropCat(b));
   const facePicked = rawChr.filter(b => REPROJ_L2.faceKeep.test(tokOf(b)) ||
     (!b.token && REPROJ_L2.faceText.test(String(b.text || ''))));
   return Promise.all([
@@ -2937,12 +3003,20 @@ function coopStartReal() {
     const charLoraVal = ($('#style-lora') || {}).value || '';
     const sceneLoraVal = (document.querySelector('#coop-slora-row #coop-slora') || $('#coop-slora') || {}).value || '';
     const extraLoras = (S.loras || [])
-      .filter(l => l && l.name && !l.coop && l.name !== charLoraVal && l.name !== sceneLoraVal)
+      .filter(l => {
+        if (!l || !l.name || l.coop || l.name === charLoraVal || l.name === sceneLoraVal) return false;
+        const role = (typeof loraRole === 'function') ? loraRole(l.name) : '';
+        if (role === 'artist' || role === 'env') return false;
+        if (role === 'identity') return true;
+        return /(?:turbo|modare)/i.test(l.name);
+      })
       .map(l => ({ name: l.name, weight: coopNumber(l.weight, 1.0) }));
+    const sceneTrig = artistTrigger(sceneLoraVal);
+    const withEnvTrig = (t) => (sceneTrig && t && !t.toLowerCase().includes(sceneTrig.toLowerCase())) ? (sceneTrig + ', ' + t) : t;
     const charTrig = artistTrigger(charLoraVal);
-    const withTrig = (t) => (charTrig && t && !t.toLowerCase().includes(charTrig.toLowerCase())) ? (t + ', ' + charTrig) : t;
+    const withTrig = (t) => (charTrig && t && !t.toLowerCase().includes(charTrig.toLowerCase())) ? (charTrig + ', ' + t) : t;
     const body = {
-      prompt_scene: reprojCleanDoorText(env.positive || ''),
+      prompt_scene: withEnvTrig(reprojCleanDoorText(env.positive || '')),
       prompt_char: withTrig(chr.positive || ''),
       neg_scene: env.negative || '',
       neg_char: chr.negative || '',
@@ -2991,7 +3065,18 @@ function coopStartReal() {
       tile_bg: !!($('#coop-tile-bg') && $('#coop-tile-bg').checked),
       pose: (typeof window.coopPoseConfig === 'function') ? window.coopPoseConfig() : null,
       expand_notes: [].concat((env && env.notes) || [], (chr && chr.notes) || [], (faceExp && faceExp.notes) || [], (handExp && handExp.notes) || []),
-      client_meta: (typeof window.loomClientMeta === 'function') ? window.loomClientMeta() : {}
+      coop_blocks: {
+        commonPos: (c.commonPos || []).map(b => ({ token: b.token || '', text: b.text || '', weight: Number(b.weight) || 1, enabled: b.enabled !== false })),
+        commonNeg: (c.commonNeg || []).map(b => ({ token: b.token || '', text: b.text || '', weight: Number(b.weight) || 1, enabled: b.enabled !== false })),
+        envPos: (c.envPos || []).map(b => ({ token: b.token || '', text: b.text || '', weight: Number(b.weight) || 1, enabled: b.enabled !== false })),
+        chrPos: (c.chrPos || []).map(b => ({ token: b.token || '', text: b.text || '', weight: Number(b.weight) || 1, enabled: b.enabled !== false })),
+        chrNeg: (c.chrNeg || []).map(b => ({ token: b.token || '', text: b.text || '', weight: Number(b.weight) || 1, enabled: b.enabled !== false }))
+      },
+      client_meta: Object.assign({}, (typeof window.loomClientMeta === 'function') ? window.loomClientMeta() : {}, {
+        scene_token: ((c.envPos || []).find(b => /^@SET_/i.test(tokOf(b))) || {}).token || '',
+        prop_tokens: interactiveProps.map(tokOf).filter(Boolean),
+        char_tokens: rawChr.map(tokOf).filter(Boolean)
+      })
     };
     return api('/api/coop', { method: 'POST', body: JSON.stringify(body) });
   }).then(r => {
@@ -3011,7 +3096,7 @@ function coopStartReal() {
     if (autoCleared) { try { coopClearWorkbench(); } catch (e) {} }
     toast('合作模式已启动：出板 → 人物重绘 → 修脸修手' + (autoCleared ? ' · 泳道已清空' : ''));
     if (coopTimer) clearInterval(coopTimer);
-    coopTimer = setInterval(coopPoll, 3000);
+    coopTimer = setInterval(coopPoll, 2000);
     coopPoll();
     return r;
   });
@@ -3441,12 +3526,20 @@ async function exportSelected() {
 
 let ZV = { scale: 1, tx: 0, ty: 0, fitted: false };
 
+function isCoopRecipe(r) {
+  return !!(r && (r.mode === 'reproject' || r.pipeline || r.coop_blocks || r.manifest_path));
+}
+
+function coopPipeLabel(p) {
+  const m = { the_final: '终极版', b_lens: '镜头优先', b_char: '角色优先', b: 'B线', a: 'A线' };
+  return m[String(p || '').toLowerCase()] || (p || '合作重映');
+}
+
 function importRecipe(r) {
+  const isCoop = isCoopRecipe(r);
   const before = (S.pos || []).length + (S.neg || []).length;
   if (typeof pushHistory === 'function') pushHistory();
   const pick = b => ({ id: uid(), token: b.token || '', text: b.text || '', weight: Number(b.weight) || 1, enabled: b.enabled !== false });
-  S.pos = (r.blocks_pos || []).filter(b => b.token || b.text).map(pick);
-  S.neg = (r.blocks_neg || []).filter(b => b.token || b.text).map(pick);
   const size = (r.size && r.size.length === 2) ? r.size : null;
   if (size) {
     const val = size[0] + 'x' + size[1];
@@ -3457,14 +3550,60 @@ function importRecipe(r) {
     if (cs) cs.hidden = !(sel && sel.value === 'custom');
   }
   if (r.steps && $('#p-steps')) $('#p-steps').value = r.steps;
-  if (r.cfg && $('#p-cfg')) $('#p-cfg').value = r.cfg;
+  if (r.cfg !== undefined && r.cfg !== null && $('#p-cfg')) $('#p-cfg').value = r.cfg;
   if (r.seed !== undefined && $('#p-seed')) $('#p-seed').value = r.seed;
+  const tabBtn = document.querySelector('#tabs button[data-tab="build"]');
+  if (tabBtn) tabBtn.click();
+
+  if (isCoop) {
+    if (!S.coopOn && typeof coopToggle === 'function') coopToggle();
+    if (r.pipeline && typeof window.CoopPipe === 'object' && typeof window.CoopPipe.set === 'function') {
+      window.CoopPipe.set(r.pipeline);
+    } else if (r.pipeline && $('#coop-b-variant')) {
+      $('#coop-b-variant').value = r.pipeline;
+    }
+    if (r.env_steps && $('#coop-env-steps')) $('#coop-env-steps').value = r.env_steps;
+    if (r.char_steps && $('#coop-char-steps')) $('#coop-char-steps').value = r.char_steps;
+    if (r.bg_detail && $('#coop-bg-detail')) $('#coop-bg-detail').value = r.bg_detail;
+    if (typeof coopFillLoras === 'function') coopFillLoras();
+    const envSel = document.querySelector('#coop-slora-row #coop-slora') || $('#coop-slora');
+    const charSel = $('#style-lora');
+    if (envSel && r.scene_lora !== undefined) envSel.value = r.scene_lora || '';
+    if (charSel && r.char_lora !== undefined) charSel.value = r.char_lora || '';
+    const ew = $('#coop-env-w'), cw = $('#coop-char-w');
+    if (ew && r.env_weight !== undefined && r.env_weight !== null) { ew.value = Number(r.env_weight).toFixed(2); ew.dataset.manual = '1'; }
+    if (cw && r.char_weight !== undefined && r.char_weight !== null) { cw.value = Number(r.char_weight).toFixed(2); cw.dataset.manual = '1'; }
+    const extras = Array.isArray(r.extra_loras) ? r.extra_loras : [];
+    S.loras = extras.filter(l => l && l.name).map(l => ({ name: l.name, weight: Number(l.weight) || 0.65 }));
+    if (typeof coopSyncLoras === 'function') coopSyncLoras(true);
+    if (typeof renderLoras === 'function') renderLoras();
+    const c = coopEnsure();
+    if (r.coop_blocks && typeof r.coop_blocks === 'object') {
+      c.commonPos = (r.coop_blocks.commonPos || []).filter(b => b.token || b.text).map(pick);
+      c.commonNeg = (r.coop_blocks.commonNeg || []).filter(b => b.token || b.text).map(pick);
+      c.envPos = (r.coop_blocks.envPos || []).filter(b => b.token || b.text).map(pick);
+      c.chrPos = (r.coop_blocks.chrPos || []).filter(b => b.token || b.text).map(pick);
+      c.chrNeg = (r.coop_blocks.chrNeg || []).filter(b => b.token || b.text).map(pick);
+    } else {
+      S.pos = (r.blocks_pos || []).filter(b => b.token || b.text).map(pick);
+      S.neg = (r.blocks_neg || []).filter(b => b.token || b.text).map(pick);
+      if (typeof coopSplit === 'function') coopSplit();
+    }
+    if (typeof renderCoopLanes === 'function') renderCoopLanes();
+    if (typeof coopBind === 'function') coopBind();
+    expandPreview();
+    if (typeof persistParams === 'function') persistParams();
+    toast('已导入合作配方（' + coopPipeLabel(r.pipeline) + '）· 泳道与三槽 LoRA 已恢复 · seed ' + (r.seed ?? '随机'));
+    return;
+  }
+
+  if (S.coopOn && typeof coopToggle === 'function') coopToggle();
+  S.pos = (r.blocks_pos || []).filter(b => b.token || b.text).map(pick);
+  S.neg = (r.blocks_neg || []).filter(b => b.token || b.text).map(pick);
   if (Array.isArray(r.loras) && r.loras.length) {
     S.loras = r.loras.map(l => ({ name: l.name, weight: Number(l.weight) || 1 }));
     renderLoras();
   }
-  const b = document.querySelector('#tabs button[data-tab="build"]');
-  if (b) b.click();
   renderLanes();
   expandPreview();
   if (typeof updateEta === 'function') updateEta();
@@ -4261,6 +4400,8 @@ async function cleanup(dry) {
 
 /* ---------- 悬停备注 ---------- */
 let TIP = null;
+let TIP_TARGET = null;
+let TIP_BOUND = false;
 function tipEl() {
   if (!TIP) {
     TIP = document.createElement('div');
@@ -4269,33 +4410,65 @@ function tipEl() {
   }
   return TIP;
 }
-function showTip(ev, token) {
+function showTip(ev, token, target) {
+  if (!token) return;
+  if (document.querySelector('.artist-hover, #lightbox.open')) { hideTip(); return; }
+  TIP_TARGET = target || (ev && ev.target && ev.target.closest ? ev.target.closest('[data-token]') : null);
   const note = (S.notes || {})[token];
   const body = note || '（还没有备注，可在「词库」里补一句）';
   const el = tipEl();
-  el.innerHTML = '<b>' + token + '</b><span>' + esc(body) + '</span>';
+  el.innerHTML = '<b>' + esc(token) + '</b><span>' + esc(body) + '</span>';
   el.classList.add('show');
   moveTip(ev);
 }
 function moveTip(ev) {
+  if (!ev || typeof ev.clientX !== 'number') return;
   const el = tipEl();
   const w = el.offsetWidth || 260, h = el.offsetHeight || 60;
   let x = ev.clientX + 14, y = ev.clientY + 16;
   if (x + w > window.innerWidth - 8) x = ev.clientX - w - 12;
   if (y + h > window.innerHeight - 8) y = ev.clientY - h - 12;
+  if (x < 8) x = 8;
+  if (y < 8) y = 8;
   el.style.left = x + 'px';
   el.style.top = y + 'px';
 }
-function hideTip() { if (TIP) TIP.classList.remove('show'); }
-function bindTips(root) {
-  $$('[data-token]', root || document).forEach(el => {
-    if (el.dataset.tipBound) return;
-    el.dataset.tipBound = '1';
-    el.addEventListener('mouseenter', e => showTip(e, el.dataset.token));
-    el.addEventListener('mousemove', moveTip);
-    el.addEventListener('mouseleave', hideTip);
-  });
+function hideTip() {
+  TIP_TARGET = null;
+  if (TIP) TIP.classList.remove('show');
 }
+function bindTips() {
+  if (TIP_BOUND) return;
+  TIP_BOUND = true;
+  const findTokEl = (t) => (t && t.closest) ? t.closest('[data-token]') : null;
+  document.addEventListener('mouseover', e => {
+    const el = findTokEl(e.target);
+    if (!el || !el.dataset.token) {
+      if (TIP_TARGET || (TIP && TIP.classList.contains('show'))) hideTip();
+      return;
+    }
+    if (el !== TIP_TARGET || !TIP || !TIP.classList.contains('show')) {
+      showTip(e, el.dataset.token, el);
+    }
+  });
+  document.addEventListener('mousemove', e => {
+    const el = findTokEl(e.target);
+    if (!el || !el.dataset.token) {
+      if (TIP && TIP.classList.contains('show')) hideTip();
+      return;
+    }
+    if (el !== TIP_TARGET || !TIP || !TIP.classList.contains('show')) {
+      showTip(e, el.dataset.token, el);
+    } else {
+      moveTip(e);
+    }
+  });
+  document.addEventListener('mouseleave', hideTip);
+  document.addEventListener('dragstart', hideTip, true);
+  document.addEventListener('scroll', hideTip, true);
+  window.addEventListener('blur', hideTip);
+}
+bindTips();
 
 /* ---------- 描述面板 ---------- */
 function insertDesc(lane) {
@@ -5160,24 +5333,50 @@ async function openBatch() {
 }
 
 /* ---------- 配方 ---------- */
-async function loadRecipes() {
+async function loadRecipes(kind) {
+  if (kind) S.rcKind = kind;
+  const activeKind = S.rcKind || 'all';
+  const fbar = $('#rc-filter');
+  if (fbar && !fbar.dataset.bound) {
+    fbar.dataset.bound = '1';
+    fbar.querySelectorAll('button[data-kind]').forEach(btn => {
+      btn.onclick = () => loadRecipes(btn.dataset.kind);
+    });
+  }
   let r;
-  try { r = await api('/api/recipes?limit=120'); } catch (e) { return; }
+  try { r = await api('/api/recipes?limit=120&kind=' + encodeURIComponent(activeKind)); } catch (e) { return; }
+  if (fbar) {
+    fbar.querySelectorAll('button[data-kind]').forEach(btn => {
+      const k = btn.dataset.kind;
+      btn.classList.toggle('on', k === activeKind);
+      if (k === 'all') btn.textContent = '全部 (' + ((r.coop_total || 0) + (r.single_total || 0) || r.total || 0) + ')';
+      else if (k === 'coop') btn.textContent = '合作模式 (' + (r.coop_total || 0) + ')';
+      else if (k === 'single') btn.textContent = '单图 (' + (r.single_total || 0) + ')';
+    });
+  }
   const box = $('#rc-list');
   const cnt = $('#rc-count');
   if (cnt) cnt.textContent = r.total + ' 张' + (r.missing ? ('（失效路径 ' + r.missing + '）') : '');
   if (!box) return;
   if (!r.items.length) {
-    box.innerHTML = '<div class="hint">还没有配方记录。出图时会自动记下积木、参数与 LoRA。</div>';
+    box.innerHTML = '<div class="hint">当前筛选下还没有配方记录。可点右上「回填历史」扫描合作/单图目录。</div>';
     return;
   }
-  box.innerHTML = r.items.map(it =>
-    '<div class="rc-item" data-path="' + esc(it.path) + '" title="单击看配方 · 双击看大图">' +
-    '<img loading="lazy" src="/api/img?path=' + encodeURIComponent(it.path) + '">' +
-    '<div class="m"><b>' + esc(it.name.slice(0, 22)) + '</b>' +
-    '<span>' + (it.mode || '') + ' · ' + (it.lora_n || 0) + ' LoRA</span></div>' +
-    '<input type="checkbox" class="rc-check" data-cmp-path="' + esc(it.path) + '" title="加入对比">' +
-    '</div>').join('');
+  box.innerHTML = r.items.map(it => {
+    const badge = it.is_coop
+      ? '<span class="rc-badge' + (it.pipeline === 'b_lens' ? ' lens' : '') + '">' + esc(coopPipeLabel(it.pipeline || it.mode)) + '</span>'
+      : '<span class="rc-badge single">' + esc(it.mode || '单图') + '</span>';
+    const subParts = [];
+    if (it.char_blend) subParts.push(it.char_blend);
+    subParts.push((it.lora_n || 0) + ' LoRA');
+    if (it.total_sec) subParts.push(fmtCoopSec(it.total_sec));
+    return '<div class="rc-item" data-path="' + esc(it.path) + '" title="单击看配方 · 双击看大图">' +
+      '<img loading="lazy" src="/api/img?path=' + encodeURIComponent(it.path) + '">' +
+      '<div class="m"><b>' + esc((it.name || '').slice(0, 28)) + '</b>' +
+      '<span>' + badge + esc(subParts.join(' · ')) + '</span></div>' +
+      '<input type="checkbox" class="rc-check" data-cmp-path="' + esc(it.path) + '" title="加入对比">' +
+      '</div>';
+  }).join('');
   $$('#rc-list .rc-item').forEach(el => {
     el.onclick = () => openRecipe(el.dataset.path, true);
     el.ondblclick = (e) => { e.preventDefault(); if (typeof openImage === 'function') openImage(el.dataset.path); };
@@ -5239,14 +5438,8 @@ function fmtTime(ts) {
 
 function blockChips(blocks, lane, emptyHint) {
   if (!blocks || !blocks.length) return '<span class="hint">' + (emptyHint || '（没有记录积木）') + '</span>';
-  return blocks.map(b => {
-    const name = b.token || '文本';
-    const w = b.weight === undefined ? 1 : b.weight;
-    const off = b.enabled === false ? ' off' : '';
-    const cat = b.token ? tokenCat(b.token) : 'custom';
-    return '<span class="rc-chip' + off + '" data-cat="' + cat + '">' + esc(name) +
-      '<i>×' + w + '</i></span>';
-  }).join('');
+  const ln = lane === 'negative' ? 'negative' : 'positive';
+  return blocks.map((b, idx) => blockChipHtml(Object.assign({ id: 'rc_' + ln + '_' + idx }, b), ln, { readonly: true })).join('');
 }
 
 async function openRecipe(path, stay) {
@@ -5283,14 +5476,73 @@ async function openRecipe(path, stay) {
     return;
   }
   const nameEl = $('#rc-name');
-  if (nameEl) nameEl.textContent = path.split('\\').pop();
+  const isCoop = isCoopRecipe(r);
+  if (nameEl) nameEl.textContent = r.display_name || path.split('\\').pop();
   const local = ['inpaint', 'repaint', 'handfix', 'i2i', 'repro'].includes(String(r.mode || ''));
   const emptyHint = local
     ? '（' + (r.mode || '局部重绘') + ' 只记录局部提示词，没有整图积木）'
     : '（这张图生成时没带积木记录：可能是旧版本或非拼装页入口）';
   const loras = (r.loras || []).map(l => '<span class="rc-chip" data-cat="id">' +
     esc(l.name) + '<i>×' + (l.weight !== undefined ? l.weight : '?') + '</i></span>').join('') || '<span class="hint">无</span>';
-  body.innerHTML =
+  const loraChip = (nm, w) => nm ? ('<span class="rc-chip" data-cat="id">' + esc(nm) + '<i>×' + (w !== undefined && w !== null ? w : '?') + '</i></span>') : '<span class="hint">无</span>';
+  const coopLanesHtml = () => {
+    const cb = r.coop_blocks || {};
+    const rows = [
+      ['公共正向（镜头/构图/光影）', cb.commonPos, 'positive', 'commonPos'],
+      ['环境正向（场景/道具）', cb.envPos, 'positive', 'envPos'],
+      ['人物正向（身份/体型/服装/姿态）', cb.chrPos, 'positive', 'chrPos'],
+      ['公共负向', cb.commonNeg, 'negative', 'commonNeg'],
+      ['人物负向', cb.chrNeg, 'negative', 'chrNeg']
+    ];
+    return rows.map(([title, arr, ln, key]) =>
+      '<h4 class="rc-h">' + title + '</h4><div class="rc-chips" data-coop-lane="' + key + '">' +
+      blockChips(arr, ln, '（无）') + '</div>').join('');
+  };
+  const coopBodyHtml = () => {
+    const bl = r.char_blend || {};
+    const tm = r.timings || {};
+    const timeStr = tm.total ? (fmtCoopSec(tm.total) + '（板 ' + fmtCoopSec(tm['01_plate']) + ' / 身 ' + fmtCoopSec(tm['02_body']) + ' / 脸 ' + fmtCoopSec(tm['03_face']) + '）') : '';
+    const extraChips = (r.extra_loras || []).map(l => loraChip(l.name, l.weight)).join('') || '<span class="hint">无</span>';
+    const stepLabels = { '01_plate.png': '01 母板', '02_body.png': '02 重绘', '03_face.png': '03 修脸' };
+    const stepsHtml = (r.steps_files && r.steps_files.length)
+      ? '<h4 class="rc-h">过程图（单击放大）</h4><div class="rc-steps-strip">' +
+        r.steps_files.map(sp => {
+          const fn = String(sp).split(/[\\/]/).pop();
+          return '<div class="rc-step-thumb" data-step-img="' + esc(sp) + '"><img loading="lazy" src="/api/img?path=' +
+            encodeURIComponent(sp) + '">' + esc(stepLabels[fn] || fn) + '</div>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="rc-head"><img src="/api/img?path=' + encodeURIComponent(path) + '">' +
+      '<div class="rc-kv">' +
+        '<span class="k">时间</span><span class="v">' + fmtTime(r.ts) + '</span>' +
+        '<span class="k">模式</span><span class="v"><span class="rc-badge' + (r.pipeline === 'b_lens' ? ' lens' : '') + '">' + esc(coopPipeLabel(r.pipeline)) + '</span>' + esc(r.pipeline || r.mode || 'reproject') + '</span>' +
+        (bl.style ? '<span class="k">画师档位</span><span class="v">' + esc(bl.style) + ' · 环境掺入 ' + bl.scene_ratio + ' · 重绘 dn ' + bl.body_denoise + '</span>' : '') +
+        (r.blocks_guess ? '<span class="k">积木来源</span><span class="v" style="color:#ffcf70">历史任务反推还原（新出图将精确保存泳道）</span>' : '<span class="k">积木来源</span><span class="v">精确泳道快照</span>') +
+        '<span class="k">尺寸</span><span class="v">' + (r.size || []).join(' × ') + '</span>' +
+        '<span class="k">步数 / CFG</span><span class="v">环境 ' + (r.env_steps || 24) + ' / 人物 ' + (r.char_steps || 30) + ' · CFG ' + r.cfg + '</span>' +
+        '<span class="k">种子</span><span class="v">' + r.seed + '</span>' +
+        (timeStr ? '<span class="k">耗时</span><span class="v">' + esc(timeStr) + '</span>' : '') +
+      '</div></div>' +
+      '<h4 class="rc-h">三槽 LoRA（热插拔配置）</h4>' +
+      '<div class="rc-slot-grid">' +
+        '<div class="rc-slot"><b>环境画师（01_plate）</b>' + loraChip(r.scene_lora, r.env_weight) + '</div>' +
+        '<div class="rc-slot"><b>人物画师（02_body）</b>' + loraChip(r.char_lora, r.char_weight) + '</div>' +
+        '<div class="rc-slot"><b>身份 / 附加 LoRA</b>' + extraChips + '</div>' +
+      '</div>' +
+      stepsHtml +
+      (r.coop_blocks ? coopLanesHtml() : ('<h4 class="rc-h">正向积木</h4><div class="rc-chips">' + blockChips(r.blocks_pos, 'positive', emptyHint) + '</div>' +
+        '<h4 class="rc-h">负向积木</h4><div class="rc-chips">' + blockChips(r.blocks_neg, 'negative', emptyHint) + '</div>')) +
+      '<h4 class="rc-h">展开后的场景正向</h4><pre class="prompt-preview">' + esc(r.prompt_scene || r.positive || '') + '</pre>' +
+      (r.prompt_char ? '<h4 class="rc-h">展开后的人物正向</h4><pre class="prompt-preview">' + esc(r.prompt_char) + '</pre>' : '') +
+      '<h4 class="rc-h">展开后的负向</h4><pre class="prompt-preview neg">' + esc(r.neg_scene || r.negative || '') + '</pre>' +
+      '<div class="row2" style="margin-top:10px;flex-wrap:wrap">' +
+        '<button class="primary" id="rc-import">一键导入到合作工作台</button>' +
+        '<button class="ghost" id="rc-copy">复制场景正向</button>' +
+        (r.prompt_char ? '<button class="ghost" id="rc-copy-char">复制人物正向</button>' : '') +
+        ((r.mode === 'reproject' || r.manifest_path) ? '<button class="ghost" id="rc-manifest">重映过程清单</button>' : '') +
+      '</div>';
+  };
+  body.innerHTML = isCoop ? coopBodyHtml() : (
     '<div class="rc-head"><img src="/api/img?path=' + encodeURIComponent(path) + '">' +
       '<div class="rc-kv">' +
         '<span class="k">时间</span><span class="v">' + fmtTime(r.ts) + '</span>' +
@@ -5304,8 +5556,8 @@ async function openRecipe(path, stay) {
         '<span class="k">denoise</span><span class="v">' + (r.denoise === null || r.denoise === undefined ? '-' : r.denoise) + '</span>' +
         (r.reference ? '<span class="k">底图</span><span class="v">' + esc(String(r.reference).split('\\').pop()) + '</span>' : '') +
       '</div></div>' +
-    '<h4 class="rc-h">正向积木</h4><div class="rc-chips">' + blockChips(r.blocks_pos, null, emptyHint) + '</div>' +
-    '<h4 class="rc-h">负向积木</h4><div class="rc-chips">' + blockChips(r.blocks_neg, null, emptyHint) + '</div>' +
+    '<h4 class="rc-h">正向积木</h4><div class="rc-chips">' + blockChips(r.blocks_pos, 'positive', emptyHint) + '</div>' +
+    '<h4 class="rc-h">负向积木</h4><div class="rc-chips">' + blockChips(r.blocks_neg, 'negative', emptyHint) + '</div>' +
     '<h4 class="rc-h">LoRA</h4><div class="rc-chips">' + loras + '</div>' +
     '<h4 class="rc-h">展开后的正向</h4><pre class="prompt-preview">' + esc(r.positive || '') + '</pre>' +
     '<h4 class="rc-h">展开后的负向</h4><pre class="prompt-preview neg">' + esc(r.negative || '') + '</pre>' +
@@ -5315,17 +5567,41 @@ async function openRecipe(path, stay) {
       '<button class="primary" id="rc-import">一键导入该配方</button>' +
       '<button class="ghost" id="rc-copy">复制正向</button>' +
       ((r.mode === 'reproject' || r.manifest_path) ? '<button class="ghost" id="rc-manifest">重映过程清单</button>' : '') +
-      '</div>';
+      '</div>');
   const mfBtn = $('#rc-manifest');
   if (mfBtn) mfBtn.onclick = () => { if (typeof showCoopManifest === 'function') showCoopManifest(path, true); };
   const imp = $('#rc-import');
   if (imp) imp.onclick = () => importRecipe(r);
   const cp = $('#rc-copy');
   if (cp) cp.onclick = async () => {
-    try { await navigator.clipboard.writeText(r.positive || ''); toast('正向已复制'); }
+    try { await navigator.clipboard.writeText((isCoop ? r.prompt_scene : r.positive) || r.positive || ''); toast(isCoop ? '场景正向已复制' : '正向已复制'); }
     catch (e) { toast('复制失败：' + e.message, true); }
   };
-  if (body) body.ondblclick = () => { if (S.rcPath && typeof openImage === 'function') openImage(S.rcPath); };
+  const cpChar = $('#rc-copy-char');
+  if (cpChar) cpChar.onclick = async () => {
+    try { await navigator.clipboard.writeText(r.prompt_char || ''); toast('人物正向已复制'); }
+    catch (e) { toast('复制失败：' + e.message, true); }
+  };
+  if (body) {
+    try { if (typeof bindTips === 'function') bindTips(body); } catch (e) {}
+    body.querySelectorAll('.rc-step-thumb').forEach(el => {
+      el.onclick = (e) => { e.stopPropagation(); if (typeof openImage === 'function') openImage(el.dataset.stepImg); };
+    });
+    body.querySelectorAll('.rc-chips .chip').forEach(el => {
+      el.addEventListener('dblclick', e => {
+        e.stopPropagation();
+        const ln = el.dataset.lane === 'negative' ? 'negative' : 'positive';
+        const cLane = el.closest('.rc-chips') && el.closest('.rc-chips').dataset.coopLane;
+        const arr = cLane && r.coop_blocks ? (r.coop_blocks[cLane] || []) : (ln === 'negative' ? (r.blocks_neg || []) : (r.blocks_pos || []));
+        const idx = Number((el.dataset.id || '').split('_').pop());
+        const b = arr[idx];
+        if (!b) return;
+        if (b.token) openBlockDetail(b, ln);
+        else openModal('文本积木', '<pre class="prompt-preview">' + esc(b.text || '') + '</pre>');
+      });
+    });
+    body.ondblclick = () => { if (S.rcPath && typeof openImage === 'function') openImage(S.rcPath); };
+  }
   $$('#rc-list .rc-item').forEach(el => el.classList.toggle('on', el.dataset.path === path));
 }
 
@@ -7531,7 +7807,8 @@ function reprojCleanDoorText(txt) {
 }
 function reprojExtraEnv() {
   const st = reprojState(), tok = reprojSceneToken();
-  if (!st.door || reprojSceneOutdoor(tok) || reprojEnvHasDoor()) return [];
+  const grandHall = /^@SET_(THEATER|CATHEDRAL|MUSEUM_ATRIUM|CONCERT|OBSERVATORY_DOME|AQUARIUM|BOTANICAL_GLASS_DOME|METRO_PLATFORM)$/i.test(tok);
+  if (!st.door || grandHall || reprojSceneOutdoor(tok) || reprojEnvHasDoor()) return [];
   return [{ id: uid(), token: '', text: 'a wooden door on a side wall', weight: 1, enabled: true }];
 }
 

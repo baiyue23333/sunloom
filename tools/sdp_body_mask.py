@@ -30,29 +30,54 @@ def load_pose(json_path):
 
 
 def _humanoid(M, box, W, H):
-    """骨架塌缩时的兜底：按人体比例画一个人形蒙版。"""
+    """骨架塌缩时的兜底：按收腰自然人形比例画胶囊轮廓，不再画宽方块。"""
     x0, y0, x1, y1 = [int(v) for v in box]
     bw, bh = max(8, x1 - x0), max(20, y1 - y0)
     d = ImageDraw.Draw(M)
     cx = (x0 + x1) / 2
-    # 头
-    hr = bh * 0.085
-    d.ellipse((cx - hr, y0, cx + hr, y0 + hr * 2.1), fill=255)
-    # 躯干（肩宽 → 腰宽）
-    sw, hw = bw * 0.5, bw * 0.38
-    d.polygon([(cx - sw, y0 + bh * 0.12), (cx + sw, y0 + bh * 0.12),
-               (cx + hw, y0 + bh * 0.55), (cx - hw, y0 + bh * 0.55)], fill=255)
-    # 腿
-    lw = max(6, int(bw * 0.19))
+    hr = max(3.0, bh * 0.075)
+    d.ellipse((cx - hr, y0, cx + hr, y0 + hr * 2.0), fill=255)
+    sw, ww, hw = bw * 0.30, bw * 0.19, bw * 0.25
+    d.polygon([(cx - sw, y0 + bh * 0.14), (cx + sw, y0 + bh * 0.14),
+               (cx + ww, y0 + bh * 0.36), (cx + hw, y0 + bh * 0.54),
+               (cx - hw, y0 + bh * 0.54), (cx - ww, y0 + bh * 0.36)], fill=255)
+    lw = max(4, int(bw * 0.14))
     for sx in (-1, 1):
-        lx = cx + sx * hw * 0.45
-        d.line([(lx, y0 + bh * 0.53), (lx + sx * bw * 0.06, y1)], fill=255, width=lw)
-    # 手臂
-    aw = max(5, int(bw * 0.13))
+        lx = cx + sx * hw * 0.42
+        d.line([(lx, y0 + bh * 0.52), (lx + sx * bw * 0.04, y1)], fill=255, width=lw)
+    aw = max(4, int(bw * 0.10))
     for sx in (-1, 1):
-        d.line([(cx + sx * sw * 0.85, y0 + bh * 0.14),
-                (cx + sx * sw * 1.05, y0 + bh * 0.52)], fill=255, width=aw)
+        d.line([(cx + sx * sw * 0.82, y0 + bh * 0.15),
+                (cx + sx * sw * 0.92, y0 + bh * 0.48)], fill=255, width=aw)
     return M
+
+
+def head_scale_and_valid(pts, W, H, sx=1.0, sy=1.0, thr=0.18):
+    """按颈/肩/髋躯干尺度剔除远离脖颈的背景幻觉五官点，返回 (anchor, torso_h, sw, body_h, face_dict)。"""
+    def g(i):
+        if i >= len(pts):
+            return None
+        x, y, s = float(pts[i][0]) * sx, float(pts[i][1]) * sy, float(pts[i][2])
+        return (x, y) if s > thr and 0 <= x <= W and 0 <= y <= H else None
+
+    rs, ls, rh, lh = g(RS), g(LS), g(RH), g(LH)
+    neck = g(NECK) or (((rs[0] + ls[0]) * 0.5, (rs[1] + ls[1]) * 0.5) if (rs and ls) else None)
+    hips = (((rh[0] + lh[0]) * 0.5, (rh[1] + lh[1]) * 0.5) if (rh and lh) else (rh or lh))
+    sw = math.hypot(rs[0] - ls[0], rs[1] - ls[1]) if (rs and ls) else 0.0
+    torso_h = abs(hips[1] - neck[1]) if (hips and neck) else 0.0
+    body_pts = [g(i) for i in (NECK, RS, RE, RW, LS, LE, LW, RH, RK, RA, LH, LK, LA)]
+    body_ys = [p[1] for p in body_pts if p]
+    body_h = (max(body_ys) - min(body_ys)) if len(body_ys) >= 2 else 0.0
+    anchor = neck
+    if anchor is None and body_ys:
+        anchor = (float(np.median([p[0] for p in body_pts if p])), min(body_ys))
+    head_lim = max(56.0, torso_h * 0.90 if torso_h > 12 else body_h * 0.30, sw * 1.45, min(W, H) * 0.06)
+    face = {}
+    for idx in (NOSE, REYE, LEYE, REAR, LEAR):
+        p = g(idx)
+        if p and (anchor is None or (math.hypot(p[0] - anchor[0], p[1] - anchor[1]) <= head_lim and p[1] <= anchor[1] + head_lim * 0.35)):
+            face[idx] = p
+    return anchor, torso_h, sw, body_h, face
 
 
 def body_mask(json_path, W, H, grow=1.12):
@@ -64,9 +89,27 @@ def body_mask(json_path, W, H, grow=1.12):
     if len(ok) < 8:
         return None, 0.0
 
+    _, _, _, _, valid_face = head_scale_and_valid(pts, W, H, thr=0.2)
+    core = [pts[i] for i in (NECK, RS, LS, RH, LH) if i < len(pts) and pts[i][2] > 0.2 and pts[i][0] >= 0 and pts[i][1] >= 0]
+    ref_pts = core if len(core) >= 3 else ok
+    tx = float(np.median([p[0] for p in ref_pts]))
+    ty = float(np.median([p[1] for p in ref_pts]))
+    core_ys = [p[1] for p in ref_pts]
+    core_h = max(24.0, (max(core_ys) - min(core_ys)) * 2.2)
+    max_r = max(core_h * 1.45, min(W, H) * 0.36)
+    ok_filt = [p for p in ok if math.hypot(p[0] - tx, p[1] - ty) <= max_r]
+    if len(ok_filt) >= 6:
+        ok = ok_filt
+
     def pt(i):
+        if i in (NOSE, REYE, LEYE, REAR, LEAR):
+            return valid_face.get(i)
         x, y, s = pts[i]
-        return (x, y) if s > 0.2 else None
+        if s <= 0.2 or x < 0 or y < 0:
+            return None
+        if math.hypot(x - tx, y - ty) > max_r:
+            return None
+        return (x, y)
 
     # 用肩膀宽度做身体尺度（侧身/四分之三视角肩宽会收窄，用身高兜底避免细线条过细）
     ys_all = [p[1] for p in ok]
@@ -110,6 +153,7 @@ def body_mask(json_path, W, H, grow=1.12):
     ys = [p[1] for p in ok]
     top, bot = min(ys), max(ys)
     body_h = max(20, bot - top)
+    is_fb = False
     if body_h < H * 0.08 or cov < 0.8 or (sw < body_h * 0.07 and len(ok) < 10):
         xs = [p[0] for p in ok]
         cx = float(np.median(xs))
@@ -117,8 +161,12 @@ def body_mask(json_path, W, H, grow=1.12):
         box = (cx - bw2 / 2, top - body_h * 0.06, cx + bw2 / 2, bot + body_h * 0.03)
         m2 = _humanoid(Image.new("L", (W, H), 0), box, W, H)
         m = m2
+        is_fb = True
         cov = float(np.asarray(m).mean()) / 255 * 100
         print("[mask] 骨架塌缩(肩宽 %.0f / 身高 %.0f)，用人形模板 %.1f%%" % (sw, body_h, cov), flush=True)
-    m = m.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(max(4, sw * 0.06)))
+    mf_k = 5 if body_h < 600 else 7
+    m = m.filter(ImageFilter.MaxFilter(mf_k)).filter(ImageFilter.GaussianBlur(max(2, min(6, sw * 0.04))))
+    if is_fb:
+        m.info["humanoid_fallback"] = True
     cov = float(np.asarray(m).mean()) / 255 * 100
     return m, cov

@@ -14,10 +14,13 @@ def make(run, scene, seed, model, w, h, out_dir, prefix="PAPER_DRAFT"):
     from PIL import Image
     try:
         print("[draft] SD15 结构草图…", flush=True)
-        img = run({"prompt": scene + ", (wide establishing shot:1.2), (composition sketch:1.1), night scene",
-                   "negative": "people, person, character, text, watermark",
-                   "width": w, "height": h, "steps": 24, "cfg": 6.0, "seed": seed,
-                   "prefix": prefix, "mode": "t2i", "save_to": "paper", "model": model}, "draft")
+        import painters, mem_plan
+        mem_plan.preclean_if_low(4500, "paper_draft_preclean")
+        img = painters.render_sd15(
+            scene + ", (wide establishing shot:1.2), (composition sketch:1.1)",
+            "people, person, character, text, watermark",
+            "", "", seed, 1.0, (w, h), steps=20, cfg=6.0,
+        )
         os.makedirs(out_dir, exist_ok=True)
         path = os.path.join(out_dir, "draft.png")
         Image.open(img).convert("RGB").resize((w, h), Image.LANCZOS).save(path)

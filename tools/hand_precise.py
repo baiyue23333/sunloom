@@ -50,14 +50,16 @@ SR_MODEL = "4x-AnimeSharp.safetensors"
 
 def sr_upscale(img, on_prompt=None, check_cancel=None):
     """用 AnimeSharp 4x 超分；失败返回 None（调用方回退 Lanczos）。"""
+    in_path = ""
     try:
         try:
             import mem_plan
             mem_plan.schedule("upscale", unet=SR_MODEL, reason="sr_upscale", context="coop")
         except Exception:
             pass
-        name = "srin_%s.png" % time.strftime("%H%M%S")
-        img.save(os.path.join(CI, name))
+        name = "srin_%s_%03d.png" % (time.strftime("%H%M%S"), int(time.time() * 1000) % 1000)
+        in_path = os.path.join(CI, name)
+        img.save(in_path)
         g = {"1": {"class_type": "LoadImage", "inputs": {"image": name}},
              "2": {"class_type": "UpscaleModelLoader", "inputs": {"model_name": SR_MODEL}},
              "3": {"class_type": "ImageUpscaleWithModel", "inputs": {"upscale_model": ["2", 0], "image": ["1", 0]}},
@@ -69,7 +71,7 @@ def sr_upscale(img, on_prompt=None, check_cancel=None):
         while time.time() - t0 < 300:
             if check_cancel:
                 check_cancel()
-            time.sleep(2)
+            time.sleep(0.45 if (time.time() - t0) < 4.0 else 1.0)
             h = _get(CF + "/history/" + jid)
             if jid in h:
                 outs = h[jid].get("outputs") or {}
@@ -81,6 +83,12 @@ def sr_upscale(img, on_prompt=None, check_cancel=None):
     except Exception as e:  # noqa: BLE001
         print("[sr] 跳过:", str(e)[:80])
         return None
+    finally:
+        if in_path:
+            try:
+                os.remove(in_path)
+            except OSError:
+                pass
 
 
 def detect_raw(path):
@@ -127,7 +135,7 @@ def hand_polygon(pose_json, hand="right", expand=0.12):
 
 def repaint(src, box, prompt, negative="", denoise=0.6, scale=3.0, pad=0.35,
             steps=26, cfg=5.2, seed=0, loras=None, tag="hand", max_side=1024, shape="rect", model="",
-            parent_job_id="", on_prompt=None, check_cancel=None):
+            parent_job_id="", on_prompt=None, check_cancel=None, match_weight=0.35):
     """裁切放大后重绘，贴回原图。返回 (新图路径, 调试信息)。"""
     im = Image.open(src).convert("RGB")
     W, H = im.size
@@ -171,16 +179,22 @@ def repaint(src, box, prompt, negative="", denoise=0.6, scale=3.0, pad=0.35,
     m = Image.new("L", (tw, th), 0)
     md = ImageDraw.Draw(m)
     poly = box.get("polygon")
+    mw, mh = max(8, mx1 - mx0), max(8, my1 - my0)
     if poly:
-        # 指关节凸包微外扩：留出指尖重分离余量，同时不误伤袖口
+        # 按放大后手宽等比外扩约 3%（896 图上约 8~14px），吃掉边缘粘连指尖而不波及袖口
         pts = [((px - x0) * tw / crop.width, (py - y0) * th / crop.height) for px, py in poly]
         md.polygon([(p[0], p[1]) for p in pts], fill=255)
-        m = m.filter(ImageFilter.MaxFilter(9))
+        if len(poly) <= 7:
+            # 极稀疏凸包（<=7点）可能漏掉凸出手框的畸形残指，补齐手框内椭圆覆盖
+            md.ellipse((mx0 + int(mw * 0.10), my0 + int(mh * 0.10),
+                        mx1 - int(mw * 0.10), my1 - int(mh * 0.10)), fill=255)
+        k_dil = max(13, min(31, int(mw * 0.075) | 1))
+        m = m.filter(ImageFilter.MaxFilter(k_dil))
     elif shape == "ellipse":
         md.ellipse((mx0, my0, mx1, my1), fill=255)
     else:
         md.rectangle((mx0, my0, mx1, my1), fill=255)
-    m = m.filter(ImageFilter.GaussianBlur(max(2, int((mx1 - mx0) * 0.06))))
+    m = m.filter(ImageFilter.GaussianBlur(max(3, min(10, int(mw * 0.02)))))
     stamp = "%s_%s_%03d" % (tag, time.strftime("%H%M%S"), int(time.time() * 1000) % 1000)
     mask_name = "handmask_%s.png" % stamp
     Image.merge("RGB", (m, m, m)).save(os.path.join(CI, mask_name))
@@ -208,16 +222,22 @@ def repaint(src, box, prompt, negative="", denoise=0.6, scale=3.0, pad=0.35,
     jid = _post(API + "/api/run", body)["job_id"]
     t0 = time.time()
     res = None
-    while time.time() - t0 < 600:
-        if check_cancel:
-            check_cancel()
-        time.sleep(2)
-        st = _get(API + "/api/job/" + jid)
-        if st.get("status") in ("done", "error", "cancelled", "interrupted"):
-            imgs = (st.get("result") or {}).get("images") or []
-            if imgs:
-                res = imgs[0]
-            break
+    try:
+        while time.time() - t0 < 600:
+            if check_cancel:
+                check_cancel()
+            time.sleep(0.6 if (time.time() - t0) < 6.0 else 1.2)
+            st = _get(API + "/api/job/" + jid)
+            if st.get("status") in ("done", "error", "cancelled", "interrupted"):
+                imgs = (st.get("result") or {}).get("images") or []
+                if imgs:
+                    res = imgs[0]
+                break
+    finally:
+        try:
+            os.remove(os.path.join(CI, mask_name))
+        except OSError:
+            pass
     if not res:
         raise RuntimeError("手部重绘失败")
 
@@ -227,7 +247,7 @@ def repaint(src, box, prompt, negative="", denoise=0.6, scale=3.0, pad=0.35,
     # 融光：把手部低频色调拉回原图，否则贴回处会偏亮/偏冷
     try:
         import fusion
-        graded, _ = fusion.lowfreq_match(back.convert("RGBA"), im, (x0, y0, x1, y1), weight=0.35)
+        graded, _ = fusion.lowfreq_match(back.convert("RGBA"), im, (x0, y0, x1, y1), weight=float(match_weight))
         back = graded.convert("RGB")
     except Exception as e:  # noqa: BLE001
         print("[harmonize] 跳过:", str(e)[:80])

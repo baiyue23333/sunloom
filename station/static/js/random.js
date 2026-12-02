@@ -23,9 +23,14 @@ function randomCompose() {
     ? (roll < 0.18 ? 'none' : roll < 0.50 ? 'text' : 'block')
     : (roll < 0.25 ? 'none' : roll < 0.72 ? 'text' : 'block');
 
-  // 2. 机位（含眼词身份块时避开纯背影机位）
-  const camPool = without((RAND_CAM_BY_FRAME[framing] || []).filter(t => has(t) && _camOk(t, scene, scale, identityMode !== 'block')), [last.cam]);
-  const cam = camPool.length ? pick(camPool) : (has('@CAM_MEDIUM') ? '@CAM_MEDIUM' : '');
+  // 2. 机位（含眼词身份块时避开纯背影机位，并按场景尺度严格匹配）
+  let camPool = without((RAND_CAM_BY_FRAME[framing] || []).filter(t => has(t) && _camOk(t, scene, scale, identityMode !== 'block')), [last.cam]);
+  if (!camPool.length) {
+    const allC = [...new Set([].concat(RAND_CAM_BY_FRAME.mid || [], RAND_CAM_BY_FRAME.near || [], RAND_CAM_BY_FRAME.far || []))];
+    camPool = allC.filter(t => has(t) && _camOk(t, scene, scale, identityMode !== 'block'));
+  }
+  const cam = camPool.length ? pick(camPool) : '';
+  const realFraming = cam && typeof camFraming === 'function' ? camFraming(cam) : framing;
   const isBackCam = RAND_BACK_CAM.has(cam);
 
   // 3. 服装
@@ -44,28 +49,21 @@ function randomCompose() {
     if (framing === 'near' && /^@(RIDE|OBJ_SUITCASE)/.test(t)) return false;
     return true;
   });
-  if (propCands.length && Math.random() < 0.35) propTok = pick(propCands);
+  if (propCands.length && Math.random() < 0.45) propTok = pick(propCands);
   const hasHandProp = _propIsHandheld(propTok);
 
   const hasBackId = (identityMode === 'block');
   let posePool = Object.keys(RAND_POSE_META).filter(t => has(t) &&
-    _poseOk(t, { framing, tags, om, isBack: isBackCam, hasBackId, hasProp: hasHandProp }));
+    _poseOk(t, { framing, tags, om, isBack: isBackCam, hasBackId, hasProp: hasHandProp, propTok, scene }));
   posePool = without(posePool, [last.pose]);
   const pose = posePool.length && (framing !== 'near' || Math.random() < 0.65) ? pick(posePool) : '';
   const poseInfo = RAND_POSE_META[pose] || {};
   const isBack = isBackCam || RAND_BACK_POSE.has(pose);
 
-  // 5. 时间 & 光源（严格避开背影+正面光）
+  // 5. 时间 & 光源（严格避开背影+正面光、夜+日间窗光）
   const timePool = without((prof.time || fromPref('@TIME_')).filter(has), [last.time]);
   const time = timePool.length ? pick(timePool) : '';
-  let lightPool = ((prof.light && prof.light.length) ? prof.light : (RAND_TIME_LIGHT[time] || fromPref('@LIGHT_'))).filter(has);
-  if (isBack) {
-    lightPool = lightPool.filter(l => !RAND_FRONT_LIGHT.has(l));
-    if (!lightPool.length) lightPool = ['@LIGHT_BACK', '@LIGHT_WIN_BACK', '@LIGHT_RIM', '@LIGHT_SIDE', '@LIGHT_CANDLE', '@LIGHT_NEON', '@LIGHT_RAY'].filter(has);
-  }
-  if ((S.loras || []).some(l => /local_char_lora_(h1|h3|h4|v[2-6])\.safetensors$/i.test(l.name || ''))) {
-    lightPool = lightPool.filter(l => l !== '@LIGHT_BACK');
-  }
+  const lightPool = _lightPoolFor(scene, time, isBack);
   const light = lightPool.length ? pick(without(lightPool, [last.light])) : '';
 
   // 6. 手部细节（未持物且姿势不占手时）
@@ -78,12 +76,12 @@ function randomCompose() {
   // 8. 视线 / 情绪 / 氛围 / 背景 / 季节天气 / 穿法 / 材质 / 袜饰 / 发型 / 配饰 / 构图
   let gaze = '';
   if (!isBack) {
-    let gPool = fromPref('@GAZE_').filter(t => t !== '@GAZE_WINDOW' || tags.has('win'));
-    if (cam === '@CAM_PROFILE') gPool = gPool.filter(t => t !== '@GAZE_CAMERA' && t !== '@GAZE_UP');
-    gaze = (framing === 'near' && cam !== '@CAM_PROFILE' && has('@GAZE_CAMERA') && Math.random() < 0.6)
+    const gPool = fromPref('@GAZE_').filter(t => _gazeOk(t, { tags, cam, pose, propTok }));
+    gaze = (framing === 'near' && cam !== '@CAM_PROFILE' && _gazeOk('@GAZE_CAMERA', { tags, cam, pose, propTok }) && has('@GAZE_CAMERA') && Math.random() < 0.6)
       ? '@GAZE_CAMERA' : (gPool.length && Math.random() < 0.75 ? pick(gPool) : '');
   }
-  const moodPool = ((prof.mood && prof.mood.length) ? prof.mood : fromPref('@MOOD_')).filter(has);
+  const _csFocus = ((S.sceneKnowledge || {}).commonsense || {}).focus_no_blink || [];
+  const moodPool = ((prof.mood && prof.mood.length) ? prof.mood : fromPref('@MOOD_')).filter(t => has(t) && !(t === '@MOOD_SLEEPY' && (_csFocus.includes(pose) || _csFocus.includes(propTok))));
   const mood = !isBack && moodPool.length && Math.random() < 0.55 ? pick(moodPool) : '';
   const atmoPool = ((prof.atmo && prof.atmo.length) ? prof.atmo : fromPref('@ATMO_')).filter(has)
     .filter(t => tags.has('out') || tags.has('win') || !/RAIN|PETALS|MOON|KOMOREKI/.test(t));
@@ -108,12 +106,12 @@ function randomCompose() {
   const fabTok = fabPool.length && Math.random() < (framing === 'far' ? 0.2 : 0.35) ? pick(fabPool) : '';
 
   let hoseOrBare = '';
-  if (om.bareOk && framing === 'far' && has('@BARE_FEET') && Math.random() < 0.35) {
+  if (om.bareOk && realFraming === 'far' && has('@BARE_FEET') && Math.random() < 0.35) {
     hoseOrBare = '@BARE_FEET';
   } else if (!om.hasSocks && !['swimsuit', 'swim_m', 'jinbei_m', 'yukata_m'].includes(outfit)) {
-    if (S.gender === 'm' && framing === 'far' && (!om.pants || om.bareLegs) && Math.random() < 0.3) {
+    if (S.gender === 'm' && realFraming === 'far' && (!om.pants || om.bareLegs) && Math.random() < 0.3) {
       const mh = RAND_HOSE_M_POOL.filter(has); if (mh.length) hoseOrBare = pick(mh);
-    } else if (S.gender !== 'm' && (om.skirt || om.bareLegs) && framing !== 'near' && Math.random() < 0.35) {
+    } else if (S.gender !== 'm' && (om.skirt || om.bareLegs) && realFraming !== 'near' && Math.random() < 0.35) {
       const fh = RAND_HOSE_POOL.filter(has); if (fh.length) hoseOrBare = pick(fh);
     }
   }
@@ -146,22 +144,15 @@ function randomCompose() {
       if (!has(t)) return false;
       if (t === '@FLOWER_CROWN' && !['@SET_GARDEN_PEONY','@SET_FOREST','@SET_FLOWER_SHOP','@SET_PARK','@SET_BOTANICAL_BRIDGE'].includes(scene)) return false;
       if ((t === '@BERET' || t === '@ACC_SCARF_LOOSE') && (om.formal || om.temp === 'warm')) return false;
+      if (RAND_HAT_OUTFITS.has(outfit) && RAND_HEADWEAR_ACCS.has(t)) return false;
       return true;
     });
     if (fAcc.length) accTok = pick(fAcc);
   }
 
-  const useSingle = identityMode === 'block' && framing === 'near';
-  const compPool = (RAND_COMP_BY_FRAME[framing] || []).filter(t => {
-    if (!has(t)) return false;
-    if (useSingle && /^@COMP_FIGURE_/.test(t)) return false;
-    if (t === '@COMP_SILHOUETTE' && !['@LIGHT_BACK', '@LIGHT_RIM', '@LIGHT_WIN_BACK'].includes(light)) return false;
-    if (t === '@COMP_REFLECTION' && !tags.has('water')) return false;
-    if (t === '@COMP_FRAMEINFRAME' && !tags.has('win') && !tags.has('door')) return false;
-    if (t === '@COMP_HORIZON_LOW' && !tags.has('out')) return false;
-    if (t === '@COMP_VAST' && scale !== 'large') return false;
-    return true;
-  });
+  const useSingle = identityMode === 'block' && realFraming === 'near';
+  const compPool = (RAND_COMP_BY_FRAME[realFraming] || []).filter(t =>
+    has(t) && _compOk(t, { scene, tags, scale, light, useSingle, hasGaze: !!gaze }));
   const comp = compPool.length && Math.random() < 0.4 ? pick(compPool) : '';
 
   // 9. 画师 LoRA
@@ -207,12 +198,13 @@ function randomCompose() {
   [hairTok, accTok, gaze, cam, time, light, scene, '@OUT_' + outfit.toUpperCase(), drapeTok, fabTok,
    hoseOrBare, pose, handTok, propTok, (propTok.startsWith('@WEAPON_') ? '@WEAPON_GRIP' : ''),
    mood, atmo, seaOrWea, bgTok, comp].forEach(add);
-  if (scene && framing === 'near') {
+  if (scene && realFraming === 'near') {
     blocks.push({ id: uid(), token: '', text: 'shallow depth of field, softly blurred background behind the subject, standing close to the camera', weight: 1, enabled: true });
   }
 
-  // 11. 负向联动（防正负打架 + 补齐场景/姿势/性别/光影/穿法配套负向）
+  // 11. 冲突全量收口 + 负向联动（防正负打架 + 补齐场景/姿势/性别/光影/穿法配套负向）
   S.pos = blocks;
+  _reconcileAll();
   _syncNegatives('compose');
 
   S.loras = (S.loras || []).map(l => {
@@ -253,35 +245,24 @@ function randomPoseOnly() {
   const om = RAND_GARMENT_META[outKey] || {};
   const isBackCam = RAND_BACK_CAM.has(camTok);
   const hasId = S.pos.some(b => /^@ID_/.test(b.token || ''));
-  const hasProp = S.pos.some(b => _propIsHandheld(b.token || ''));
+  const propTok = ((S.pos.find(b => _propIsHandheld(b.token || '')) || {}).token) || '';
+  const hasProp = !!propTok;
   const cur = (S.pos.find(b => (b.token || '').startsWith('@POSE_')) || {}).token || '';
 
   const allVis = Object.keys(RAND_POSE_META).filter(t => (S.tokens || {})[t] && tokenVisible(t) && t !== cur);
-  let pool = allVis.filter(t => _poseOk(t, { framing, tags, om, isBack: isBackCam, hasBackId: hasId, hasProp }));
+  let pool = allVis.filter(t => _poseOk(t, { framing, tags, om, isBack: isBackCam, hasBackId: hasId, hasProp, propTok, scene: sceneTok }));
   if (!pool.length) {
-    pool = allVis.filter(t => ['near', 'mid', 'far'].some(fr => _poseOk(t, { framing: fr, tags, om, isBack: isBackCam, hasBackId: hasId, hasProp })));
+    pool = allVis.filter(t => ['near', 'mid', 'far'].some(fr => !(framing === 'near' && /_(SIT|CROUCH|KNEEL|LIE)\b/.test(t)) &&
+      _poseOk(t, { framing: fr, tags, om, isBack: isBackCam, hasBackId: hasId, hasProp, propTok, scene: sceneTok })));
   }
-  if (!pool.length) pool = allVis;
-  const next = _randPick(pool);
-  if (!next) return;
+  const next = pool.length ? _randPick(pool) : '';
+  if (!next) { toast('当前场景/机位下暂无其他不冲突的动作'); return; }
 
   _randReplaceOrAdd('@POSE_', next);
-  const pm = RAND_POSE_META[next] || {};
-  const isBack = isBackCam || RAND_BACK_POSE.has(next);
-  if (pm.hands !== 'free' || pm.baked || isBack) {
-    S.pos = S.pos.filter(b => !(b.token || '').startsWith('@HAND_'));
-  }
-  if (isBack) {
-    S.pos = S.pos.filter(b => !/^@(GAZE|MOOD)_/.test(b.token || ''));
-    const lt = (S.pos.find(b => (b.token || '').startsWith('@LIGHT_')) || {}).token || '';
-    if (RAND_FRONT_LIGHT.has(lt)) {
-      const bLights = ['@LIGHT_BACK', '@LIGHT_RIM', '@LIGHT_SIDE'].filter(l => (S.tokens || {})[l]);
-      if (bLights.length) _randReplaceOrAdd('@LIGHT_', _randPick(bLights));
-    }
-  }
+  _reconcileAll();
   _syncNegatives('mutate');
   renderLanes(); expandPreview();
-  toast('只换动作：' + next.replace(/^@POSE_([FM]_)?/, '') + '（已联动手部/光影/负向）');
+  toast('只换动作：' + next.replace(/^@POSE_([FM]_)?/, '') + '（已联动手部/视线/光影/负向）');
 }
 
 function randomCamOnly() {
@@ -294,46 +275,34 @@ function randomCamOnly() {
   const om = RAND_GARMENT_META[outKey] || {};
 
   const allCams = [...new Set([].concat(RAND_CAM_BY_FRAME.near || [], RAND_CAM_BY_FRAME.mid || [], RAND_CAM_BY_FRAME.far || []))];
-  let pool = allCams.filter(c => (S.tokens || {})[c] && c !== cur && _camOk(c, sceneTok, scale, !hasId));
-  if (!pool.length) pool = allCams.filter(c => (S.tokens || {})[c] && c !== cur);
-  const next = _randPick(pool);
-  if (!next) return;
+  const pool = allCams.filter(c => (S.tokens || {})[c] && c !== cur && _camOk(c, sceneTok, scale, !hasId));
+  const next = pool.length ? _randPick(pool) : '';
+  if (!next) { toast('当前场景下暂无其他适配机位'); return; }
 
   _randReplaceOrAdd('@CAM_', next);
   const framing = typeof camFraming === 'function' ? camFraming(next) : 'mid';
   const isBackCam = RAND_BACK_CAM.has(next);
-  const compTok = (S.pos.find(b => (b.token || '').startsWith('@COMP_')) || {}).token || '';
-  const validComps = (RAND_COMP_BY_FRAME[framing] || []).filter(c => (S.tokens || {})[c]);
-  if (compTok && validComps.length && !validComps.includes(compTok)) {
-    _randReplaceOrAdd('@COMP_', _randPick(validComps));
-  }
   if (isBackCam) {
     S.pos = S.pos.filter(b => !_propIsHandheld(b.token || '') && b.token !== '@WEAPON_GRIP');
   }
-  const hasProp = S.pos.some(b => _propIsHandheld(b.token || ''));
+  const propTok = ((S.pos.find(b => _propIsHandheld(b.token || '')) || {}).token) || '';
+  const hasProp = !!propTok;
   const poseTok = (S.pos.find(b => (b.token || '').startsWith('@POSE_')) || {}).token || '';
-  if (poseTok && RAND_POSE_META[poseTok] && !_poseOk(poseTok, { framing, tags, om, isBack: isBackCam, hasBackId: hasId, hasProp })) {
+  if (poseTok && RAND_POSE_META[poseTok] && !_poseOk(poseTok, { framing, tags, om, isBack: isBackCam, hasBackId: hasId, hasProp, propTok, scene: sceneTok })) {
     const pPool = Object.keys(RAND_POSE_META).filter(t => (S.tokens || {})[t] && tokenVisible(t) &&
-      _poseOk(t, { framing, tags, om, isBack: isBackCam, hasBackId: hasId, hasProp }));
+      _poseOk(t, { framing, tags, om, isBack: isBackCam, hasBackId: hasId, hasProp, propTok, scene: sceneTok }));
     if (pPool.length) _randReplaceOrAdd('@POSE_', _randPick(pPool));
     else S.pos = S.pos.filter(b => b.token !== poseTok);
   }
-  const curPose = (S.pos.find(b => (b.token || '').startsWith('@POSE_')) || {}).token || '';
-  const isBack = isBackCam || RAND_BACK_POSE.has(curPose);
-  S.pos = S.pos.filter(b => {
-    const t = b.token || '';
-    if (!t) return true;
-    if (t.startsWith('@HAND_') && (isBack || !_handOk(t, { tags, om, framing }))) return false;
-    if (isBack && /^@(GAZE|MOOD)_/.test(t)) return false;
-    if (next === '@CAM_PROFILE' && (t === '@GAZE_CAMERA' || t === '@GAZE_UP')) return false;
-    return true;
-  });
-  if (isBack) {
-    const lt = (S.pos.find(b => (b.token || '').startsWith('@LIGHT_')) || {}).token || '';
-    if (RAND_FRONT_LIGHT.has(lt)) {
-      const bLights = ['@LIGHT_BACK', '@LIGHT_RIM', '@LIGHT_SIDE'].filter(l => (S.tokens || {})[l]);
-      if (bLights.length) _randReplaceOrAdd('@LIGHT_', _randPick(bLights));
-    }
+  _reconcileAll();
+  const curLight = (S.pos.find(b => (b.token || '').startsWith('@LIGHT_')) || {}).token || '';
+  const curUseSingle = S.pos.some(b => /^@SINGLE(_[FM])?$/.test(b.token || ''));
+  const hasGaze = S.pos.some(b => (b.token || '').startsWith('@GAZE_'));
+  const compTok = (S.pos.find(b => (b.token || '').startsWith('@COMP_')) || {}).token || '';
+  const validComps = (RAND_COMP_BY_FRAME[framing] || []).filter(c => (S.tokens || {})[c] && _compOk(c, { scene: sceneTok, tags, scale, light: curLight, useSingle: curUseSingle, hasGaze }));
+  if (compTok && !validComps.includes(compTok)) {
+    if (validComps.length) _randReplaceOrAdd('@COMP_', _randPick(validComps));
+    else S.pos = S.pos.filter(b => b.token !== compTok);
   }
   _syncNegatives('mutate');
   renderLanes(); expandPreview();

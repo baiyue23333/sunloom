@@ -23,13 +23,13 @@ function _reconcileAfterScene(nextScene) {
   const curCam = (S.pos.find(b => (b.token || '').startsWith('@CAM_')) || {}).token || '';
   const isBack = RAND_BACK_CAM.has(curCam) || RAND_BACK_POSE.has(poseTok);
   const timeTok = (S.pos.find(b => (b.token || '').startsWith('@TIME_')) || {}).token || '';
-  if (prof.time && prof.time.length && (!timeTok || !prof.time.includes(timeTok))) {
-    _randReplaceOrAdd('@TIME_', _randPick(prof.time));
+  const validTimes = (prof.time || []).filter(t => (S.tokens || {})[t]);
+  if (validTimes.length && (!timeTok || !validTimes.includes(timeTok))) {
+    _randReplaceOrAdd('@TIME_', _randPick(validTimes));
   }
+  const curTime = (S.pos.find(b => (b.token || '').startsWith('@TIME_')) || {}).token || '';
   const lightTok = (S.pos.find(b => (b.token || '').startsWith('@LIGHT_')) || {}).token || '';
-  let lPool = (prof.light && prof.light.length ? prof.light : Object.keys(S.tokens || {}).filter(t => t.startsWith('@LIGHT_')));
-  if (isBack) lPool = lPool.filter(l => !RAND_FRONT_LIGHT.has(l));
-  if (!lPool.length) lPool = ['@LIGHT_BACK', '@LIGHT_RIM', '@LIGHT_SIDE'].filter(l => (S.tokens || {})[l]);
+  const lPool = _lightPoolFor(nextScene, curTime, isBack);
   if (lPool.length && (!lightTok || !lPool.includes(lightTok))) {
     _randReplaceOrAdd('@LIGHT_', _randPick(lPool));
   }
@@ -52,10 +52,11 @@ function _reconcileAfterScene(nextScene) {
   if (!S.pos.some(b => (b.token || '').startsWith('@WEAPON_') && b.token !== '@WEAPON_GRIP')) {
     S.pos = S.pos.filter(b => b.token !== '@WEAPON_GRIP');
   }
-  const hasProp = S.pos.some(b => _propIsHandheld(b.token || ''));
-  if (poseTok && RAND_POSE_META[poseTok] && !_poseOk(poseTok, { framing: framingNow, tags, om, isBack, hasBackId: hasId, hasProp })) {
+  const propTok = ((S.pos.find(b => _propIsHandheld(b.token || '')) || {}).token) || '';
+  const hasProp = !!propTok;
+  if (poseTok && RAND_POSE_META[poseTok] && !_poseOk(poseTok, { framing: framingNow, tags, om, isBack, hasBackId: hasId, hasProp, propTok, scene: nextScene })) {
     const pPool = Object.keys(RAND_POSE_META).filter(t => (S.tokens || {})[t] && tokenVisible(t) &&
-      _poseOk(t, { framing: framingNow, tags, om, isBack, hasBackId: hasId, hasProp }));
+      _poseOk(t, { framing: framingNow, tags, om, isBack, hasBackId: hasId, hasProp, propTok, scene: nextScene }));
     if (pPool.length) _randReplaceOrAdd('@POSE_', _randPick(pPool));
     else S.pos = S.pos.filter(b => b.token !== poseTok);
   }
@@ -69,7 +70,8 @@ function _reconcileAfterOutfit(nextOutfit) {
   const framing = camTok && typeof camFraming === 'function' ? camFraming(camTok) : 'mid';
   const isBack = RAND_BACK_CAM.has(camTok);
   const hasId = S.pos.some(b => /^@ID_/.test(b.token || ''));
-  const hasProp = S.pos.some(b => _propIsHandheld(b.token || ''));
+  const propTok = ((S.pos.find(b => _propIsHandheld(b.token || '')) || {}).token) || '';
+  const hasProp = !!propTok;
 
   S.pos = S.pos.filter(b => {
     const t = b.token || '';
@@ -92,9 +94,9 @@ function _reconcileAfterOutfit(nextOutfit) {
   });
 
   const poseTok = (S.pos.find(b => (b.token || '').startsWith('@POSE_')) || {}).token || '';
-  if (poseTok && RAND_POSE_META[poseTok] && !_poseOk(poseTok, { framing, tags, om, isBack, hasBackId: hasId, hasProp })) {
+  if (poseTok && RAND_POSE_META[poseTok] && !_poseOk(poseTok, { framing, tags, om, isBack, hasBackId: hasId, hasProp, propTok, scene: sceneTok })) {
     const pPool = Object.keys(RAND_POSE_META).filter(t => (S.tokens || {})[t] && tokenVisible(t) &&
-      _poseOk(t, { framing, tags, om, isBack, hasBackId: hasId, hasProp }));
+      _poseOk(t, { framing, tags, om, isBack, hasBackId: hasId, hasProp, propTok, scene: sceneTok }));
     if (pPool.length) _randReplaceOrAdd('@POSE_', _randPick(pPool));
     else S.pos = S.pos.filter(b => b.token !== poseTok);
   }
@@ -246,6 +248,7 @@ function randomSceneOnly() {
   if (!next) return;
   _randReplaceOrAdd('@SET_', next);
   _reconcileAfterScene(next);
+  _reconcileAll();
   _syncNegatives('mutate');
   renderLanes(); expandPreview();
   toast('只换场景：' + next.replace('@SET_', '') + '（已联动光影/动作/负向）');
@@ -272,6 +275,7 @@ function randomOutfitOnly() {
     S.neg.push({ id: uid(), token: newNeg, text: '', weight: 1, enabled: true });
   }
   _reconcileAfterOutfit(next);
+  _reconcileAll();
   _syncNegatives('mutate');
   renderLanes(); expandPreview();
   const label = (S.garments[next] && S.garments[next].label) || next;

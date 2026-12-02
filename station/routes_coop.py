@@ -16,6 +16,7 @@ from pydantic import BaseModel
 import ir as irv
 from svc_coop import (
     cleanup_coop_dir as _cleanup_coop_dir,
+    compute_coop_progress,
     coop_dir_allowed,
     coop_worker as _coop_worker,
     list_coop_history,
@@ -41,8 +42,8 @@ class CoopReq(BaseModel):
     scene: str = "station"
     prompt_scene: str = ""
     prompt_char: str = ""
-    scene_lora: str = "anima-base-1-env_lora_a.safetensors"
-    char_lora: str = ""
+    scene_lora: str = "@style_lora_b_anima_ver20.safetensors"
+    char_lora: str = "style_lora_a5E585B6E4B889.YDAV.safetensors"
     ratio: float = 0.0
     ratio_mode: str = "auto"
     x_locked: bool = False
@@ -58,8 +59,8 @@ class CoopReq(BaseModel):
     char_steps: int = 30
     bg_painter: str = "anima"
     char_painter: str = "anima"
-    env_weight: float = 0.70
-    char_weight: float = 0.85
+    env_weight: float = 1.0
+    char_weight: float = 0.65
     ll_strength: float = 1.0
     ll_end: float = 0.55
     fg: str = ""
@@ -86,7 +87,9 @@ class CoopReq(BaseModel):
     extra_loras: List[Dict[str, Any]] = []
     keep_intermediates: bool = False
     tile_bg: bool = False
+    bg_detail: str = "sr_blend"
     auto_handfix: bool = False
+    smart_hand_gate: bool = True
     expand_notes: List[str] = []
     client_meta: Dict[str, Any] = {}
     style_suffix: Optional[str] = None
@@ -94,6 +97,7 @@ class CoopReq(BaseModel):
     hand_suffix: Optional[str] = None
     pose: Optional[Dict[str, Any]] = None
     lens_spec: Dict[str, Any] = {}
+    coop_blocks: Optional[Dict[str, Any]] = None
 
 
 class ComposeHintReq(BaseModel):
@@ -231,9 +235,10 @@ def api_coop(req: CoopReq):
         if COOP_STATE.get("status") in ("starting", "running"):
             return {"ok": False, "note": "合作模式正在运行"}
         run = {"id": uuid.uuid4().hex[:10], "tool": os.path.join(ROOT, "tools", tool_map[req.mode]),
-               "mode": req.mode, "keep_intermediates": bool(req.keep_intermediates),
+               "mode": req.mode, "pipeline": req.pipeline or "a", "keep_intermediates": bool(req.keep_intermediates),
                "status": "starting", "dir": "", "image": "", "log": "", "error": "",
-               "phase": "准备", "progress": 0.0, "started": time.time()}
+               "phase": "准备", "progress": 0.0, "started": time.time(),
+               "eta_total": 260 if req.mode == "reproject" else 285}
         COOP_STATE.clear()
         COOP_STATE.update(run)
     try:
@@ -273,12 +278,15 @@ def _start_coop(req, run):
             "layer_mode": req.layer_mode or "auto",
             "keep_intermediates": bool(req.keep_intermediates),
             "tile_bg": bool(req.tile_bg),
+            "bg_detail": str(req.bg_detail or "sr_blend"),
             "auto_handfix": bool(req.auto_handfix),
+            "smart_hand_gate": bool(req.smart_hand_gate),
             "expand_notes": req.expand_notes or [],
             "client_meta": req.client_meta or {},
             "style_suffix": req.style_suffix, "face_suffix": req.face_suffix, "hand_suffix": req.hand_suffix,
             "pose": req.pose or {},
             "lens_spec": req.lens_spec or {},
+            "coop_blocks": req.coop_blocks or None,
         }
         with open(cfg_path, "w", encoding="utf-8") as cf_f:
             json.dump(cfg_payload, cf_f, ensure_ascii=False, indent=2)
@@ -301,7 +309,11 @@ def _start_coop(req, run):
                  "--char", req.prompt_char or "1girl, solo, adult woman, white dress",
                  "--env-lora", req.scene_lora, "--env-w", str(req.env_weight),
                  "--char-lora", req.char_lora, "--char-w", str(req.char_weight),
-                 "--ll-strength", str(req.ll_strength), "--ll-end", str(req.ll_end)]
+                 "--ll-strength", str(req.ll_strength), "--ll-end", str(req.ll_end),
+                 "--width", str(req.width or 1344), "--height", str(req.height or 768),
+                 "--steps", str(req.steps or 28), "--cfg", str(req.cfg or 5.5)]
+        if req.model:
+            args += ["--model", req.model]
     elif req.mode == "b2":
         args += ["--prompt-scene", req.prompt_scene or req.scene,
                  "--scene-lora", req.scene_lora,
@@ -331,16 +343,10 @@ def api_coop_status():
     img = state.get("image") or ""
     if not img and d:
         img = os.path.join(d, "comp.png")
-    el, prog = 0.0, state.get("progress", 0.0)
-    if state.get("status") == "running":
-        el = round(time.time() - state.get("started", time.time()), 1)
-        base, target, eta = {"准备": (0.02, 0.15, 20), "背景": (0.15, 0.55, 150),
-                             "人物": (0.55, 0.85, 90), "合成": (0.85, 0.99, 45)}.get(
-            state.get("phase", ""), (0.02, 0.99, 300))
-        frac = min(1.0, (time.time() - state.get("phase_at", time.time())) / eta)
-        prog = round(base + (target - base) * frac, 3)
+    el, prog, eta_total, eta_left, phase_step = compute_coop_progress(state)
     return {"id": state.get("id", ""), "status": state.get("status"), "dir": d, "log": state.get("log", ""),
-            "error": state.get("error", ""), "phase": state.get("phase", ""), "progress": prog, "elapsed": el,
+            "error": state.get("error", ""), "phase": state.get("phase", ""), "phase_step": phase_step,
+            "progress": prog, "elapsed": el, "eta_total": eta_total, "eta_left": eta_left,
             "image": img if img and os.path.isfile(img) else ""}
 
 

@@ -1,5 +1,5 @@
 {
- "note": "环境画师（场景向）判定；其余为人物画师。patterns 兜底，names 为显式清单。",
+ "note": "环境画师（场景向）判定与人物画师融合档位唯一源；patterns 兜底，names 为显式清单。",
  "patterns": [
   "bg_detailer",
   "impasto",
@@ -8,6 +8,41 @@
   "environment"
  ],
  "names": [
+  "@style_lora_b_anima_ver20.safetensors",
   "anima-base-1-env_lora_a.safetensors"
- ]
+ ],
+ "char_blend": {
+  "default": "anime",
+  "profiles": {
+   "cel": {
+    "scene_ratio": 0.10,
+    "face_scene_ratio": 0.08,
+    "body_denoise": 0.54,
+    "painterly_cue": false
+   },
+   "anime": {
+    "scene_ratio": 0.25,
+    "face_scene_ratio": 0.22,
+    "body_denoise": 0.52,
+    "painterly_cue": false
+   },
+   "painterly": {
+    "scene_ratio": 0.38,
+    "face_scene_ratio": 0.34,
+    "body_denoise": 0.48,
+    "painterly_cue": true
+   }
+  },
+  "patterns": {
+   "cel": ["artist_lora_c", "bluearchive", "cel", "flat"],
+   "painterly": ["painterly", "lucent", "impasto", "style_lora_b", "oil"]
+  },
+  "names": {
+   "artist_lora_c_v2_step2500.safetensors": "cel",
+   "style_lora_d.safetensors": "cel",
+   "style_lora_a5E585B6E4B889.YDAV.safetensors": "anime",
+   "style_lora_c  Anima Style LoRA_Bstyle_v1_anima_sun.safetensors": "painterly",
+   "anima-base-1-env_lora_a.safetensors": "painterly"
+  }
+ }
 }

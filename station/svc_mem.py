@@ -215,7 +215,13 @@ def prepare_stage(family, unet="", reason="", context="base", force_unload=False
         elif same_stage:
             if vb is not None and vb < hard_floor:
                 action, need_unload = "hard_unload", True
-            elif vb is not None and vb < soft_floor:
+            elif vb is not None and (vb < soft_floor or (fam == "anima" and vb < 2800)):
+                action, need_soft = "soft_free", True
+            else:
+                _STATS["keep_hits"] += 1
+        elif fam == "upscale" and (vb is None or vb >= 900):
+            # 4x-AnimeSharp 仅 ~65MB，不踢出热态 Anima/SDPose，减少整套 5.3GB 模型往返重载
+            if vb is not None and vb < soft_floor:
                 action, need_soft = "soft_free", True
             else:
                 _STATS["keep_hits"] += 1
@@ -254,7 +260,9 @@ def prepare_stage(family, unet="", reason="", context="base", force_unload=False
 
         after = _sys_snapshot() if (need_unload or need_soft) else snap
         va = after["vram_free_mb"]
-        if same_stage and not need_unload:
+        if fam == "upscale" and _STAGE["family"] and not need_unload:
+            _STAGE["hits"] = int(_STAGE.get("hits") or 0) + 1
+        elif same_stage and not need_unload:
             _STAGE["hits"] = int(_STAGE.get("hits") or 0) + 1
         else:
             _STAGE.update(family=fam, unet=un, since=time.time(), hits=1)

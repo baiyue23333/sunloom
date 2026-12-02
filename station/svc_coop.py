@@ -127,13 +127,59 @@ def _stream_lines(proc, timeout=1800):
         yield line
 
 
+COOP_PHASE_SPEC = {
+    "准备":     (0.02, 0.05, 8,   "准备",         260),
+    "出板":     (0.05, 0.34, 76,  "1/3 出板",     184),
+    "重抽母板": (0.18, 0.34, 76,  "1/3 重抽母板", 184),
+    "人物重绘": (0.34, 0.84, 140, "2/3 人物重绘", 44),
+    "脸手精修": (0.84, 0.99, 44,  "3/3 脸手精修", 0),
+    "采样":     (0.10, 0.85, 160, "采样",         20),
+    "保存":     (0.85, 0.99, 20,  "保存",         0),
+    "背景":     (0.15, 0.55, 120, "1/3 背景",     135),
+    "人物":     (0.55, 0.85, 90,  "2/3 人物",     45),
+    "合成":     (0.85, 0.99, 45,  "3/3 合成",     0),
+}
+
+
+def compute_coop_progress(state, now=None):
+    """融合真实 PROGRESS 采样回报与阶段计时，返回 (elapsed, progress, eta_total, eta_left, phase_step)。"""
+    now = time.time() if now is None else float(now)
+    st = state.get("status")
+    mode = state.get("mode") or "reproject"
+    eta_total = int(state.get("eta_total") or (260 if mode == "reproject" else 285))
+    phase = state.get("phase") or ""
+    spec = COOP_PHASE_SPEC.get(phase)
+    phase_step = spec[3] if spec else (phase or "运行中")
+    if st == "done":
+        el = round(float(state.get("elapsed") or max(0.0, now - float(state.get("started") or now))), 1)
+        return el, 1.0, eta_total, 0, "完成"
+    if st != "running":
+        return 0.0, float(state.get("progress") or 0.0), eta_total, eta_total if st == "starting" else 0, phase_step
+    started = float(state.get("started") or now)
+    el = round(max(0.0, now - started), 1)
+    base, target, eta, phase_step, after_s = spec or (0.02, 0.99, 260, phase or "运行中", 0)
+    phase_el = max(0.0, now - float(state.get("phase_at") or started))
+    time_frac = min(0.96, phase_el / max(1.0, float(eta)))
+    time_prog = base + (target - base) * time_frac
+    real_prog = float(state.get("progress") or 0.0)
+    if base <= real_prog <= target:
+        prog = max(real_prog, time_prog)
+    else:
+        prog = time_prog
+    prog = round(max(base, min(target, prog)), 3)
+    stage_frac = (prog - base) / max(1e-6, target - base)
+    eta_left = max(0, int(round(eta * max(0.0, 1.0 - stage_frac) + after_s)))
+    return el, prog, eta_total, eta_left, phase_step
+
+
 def coop_worker(args, run=None):
     with COOP_LOCK:
         run = dict(COOP_STATE if run is None else run)
     keep_mid = bool(run.get("keep_intermediates"))
     out_dir_known = run.get("dir") or ""
+    init_eta = 260 if run.get("mode") == "reproject" else 285
     publish_run(run, status="running", started=time.time(), log="", image="", error="",
-                phase="准备", progress=0.02, phase_at=time.time())
+                phase="准备", progress=0.02, phase_at=time.time(), eta_total=init_eta)
     persist_coop_run(run)
     all_lines, log_fp = [], None
     try:
@@ -148,6 +194,10 @@ def coop_worker(args, run=None):
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                 encoding="utf-8", errors="replace", env=env)
         lines = []
+        mode_now = run.get("mode") or "reproject"
+        _labels = (("采样", "采样", "保存") if mode_now == "regional"
+                   else (("出板", "人物重绘", "脸手精修") if mode_now == "reproject"
+                         else ("背景", "人物", "合成")))
         for line in _stream_lines(proc):
             sline = line.rstrip()
             lines.append(sline)
@@ -159,20 +209,28 @@ def coop_worker(args, run=None):
                 except Exception:
                     pass
             low = line.strip()
-            _labels = (("采样", "采样", "保存") if run.get("mode") == "regional"
-                       else ("背景", "人物", "合成"))
             if low.startswith("[1"):
-                publish_run(run, phase=_labels[0], progress=0.15, phase_at=time.time())
+                if "重抽" in low or "重试" in low:
+                    publish_run(run, phase="重抽母板", progress=0.18, phase_at=time.time(),
+                                eta_total=int(run.get("eta_total") or init_eta) + 75)
+                else:
+                    p0 = COOP_PHASE_SPEC[_labels[0]][0]
+                    publish_run(run, phase=_labels[0], progress=p0, phase_at=time.time())
             elif low.startswith("[2"):
-                publish_run(run, phase=_labels[1], progress=0.55, phase_at=time.time())
+                p1 = COOP_PHASE_SPEC[_labels[1]][0]
+                publish_run(run, phase=_labels[1], progress=p1, phase_at=time.time())
             elif low.startswith("[3"):
-                publish_run(run, phase=_labels[2], progress=0.85, phase_at=time.time())
+                p2 = COOP_PHASE_SPEC[_labels[2]][0]
+                publish_run(run, phase=_labels[2], progress=p2, phase_at=time.time())
             elif low.startswith("PROGRESS"):
                 try:
                     frac = float(low.split()[1])
-                    base, target = {"背景": (0.15, 0.55), "人物": (0.55, 0.85),
-                                    "合成": (0.85, 0.99)}.get(run.get("phase", "背景"), (0.15, 0.55))
-                    publish_run(run, progress=round(base + (target - base) * max(0.0, min(1.0, frac)), 3))
+                    ph = run.get("phase") or _labels[0]
+                    spec = COOP_PHASE_SPEC.get(ph, COOP_PHASE_SPEC[_labels[0]])
+                    base, target = spec[0], spec[1]
+                    p_new = round(base + (target - base) * max(0.0, min(1.0, frac)), 3)
+                    cur_p = float(run.get("progress") or 0.0)
+                    publish_run(run, progress=max(cur_p, p_new) if base <= cur_p <= target else p_new)
                 except Exception:
                     pass
             elif low.startswith("done:"):
@@ -193,7 +251,13 @@ def coop_worker(args, run=None):
         if not final or not image_ok(final):
             raise RuntimeError("合作任务未产出有效成图")
         cleanup_coop_dir(run["dir"], final, keep_mid=keep_mid, run=run)
-        publish_run(run, status="done", progress=1.0, phase="完成")
+        try:
+            import svc_recipes as _sr
+            _sr.register_coop_recipe(final)
+        except Exception as _re:
+            warn("coop_recipe_register", _re, final)
+        el_done = round(max(0.0, time.time() - float(run.get("started") or time.time())), 1)
+        publish_run(run, status="done", progress=1.0, phase="完成", elapsed=el_done)
     except Exception as exc:
         all_lines.append("EXC: " + str(exc))
         publish_run(run, status="error", error=str(exc)[:800], phase="失败",

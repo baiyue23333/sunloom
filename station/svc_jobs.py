@@ -163,7 +163,14 @@ def _submit(mode, params, jid, label, wf_name=None):
         cout = comfy_out()
         rewrite_notes = list(params.get("expand_notes") or [])
         client_meta = params.get("client_meta") or {}
-        should_detect = mode in ("t2i", "i2i") and not str(params.get("prefix") or "").startswith(("handfix", "HAND_", "repaint", "SRHAND", "M1_"))
+        _skip_pfx = ("handfix", "HAND_", "repaint", "SRHAND", "M1_", "LENS_", "REPROJ_",
+                     "BCHAR_", "PAPER_", "COOP_", "GEN_", "SKETCH_", "P_")
+        _is_coop_or_batch = (str(params.get("save_to") or "") == "paper") or bool((JOBS.get(jid) or {}).get("parent_id"))
+        should_detect = (
+            mode in ("t2i", "i2i")
+            and not _is_coop_or_batch
+            and not str(params.get("prefix") or "").startswith(_skip_pfx)
+        )
         for image_index, im in enumerate(res["images"]):
             if cancelled(jid):
                 finish(jid, "cancelled")

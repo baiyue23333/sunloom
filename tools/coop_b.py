@@ -69,6 +69,7 @@ def main():
         man = structure.build(scene_prompt, "", a.ratio, a.ground_y, a.x, a.seed, a.pose, a.sketch, None, a.light)
         out = man["dir"]
     mp = mem_plan.Plan(context="coop")
+    mem_plan.preclean_if_low(4500, "b2_preclean", mp=mp)
     mp.mark("b2_start", "bg=%s char=%s" % (a.bg_painter, a.char_painter))
     bbox = tuple(man["bbox"])
     fh = bbox[3] - bbox[1]
@@ -107,16 +108,11 @@ def main():
                               pose=crop_path if a.char_painter == "sd15" else None)
     print("   ", ch_path, flush=True)
 
-    # ---- 3) 合成：不再擦除，人直接盖在挖空处 ----
+    # ---- 3) 合成：统一走 BiRefNet 抠图（失败自动回退 u2net） ----
     print("[3/3] 合成", flush=True)
-    mp.free_comfy("b2_rembg", unload_models=False)
-    from rembg import remove, new_session
-    sess = new_session("u2net")
-    alpha = remove(Image.open(ch_path).convert("RGB"), session=sess, alpha_matting=True,
-                   alpha_matting_foreground_threshold=240, alpha_matting_background_threshold=10,
-                   alpha_matting_erode_size=6)
-    del sess
-    gc.collect()
+    import cutout
+    matte = cutout.make_matte(ch_path, backend="birefnet", crop=True)
+    alpha = (Image.open(matte) if isinstance(matte, str) else matte).convert("RGBA")
     bb = alpha.getbbox() or (0, 0, alpha.width, alpha.height)
     piece = alpha.crop(bb)
     piece = piece.resize((max(1, int(piece.width * fh / piece.height)), fh), Image.LANCZOS)

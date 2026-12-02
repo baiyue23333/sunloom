@@ -178,38 +178,24 @@ def analyze_skeleton(pose_json, W, H):
             posture_cue = "walking"
 
     return {
-        "ok": True,
-        "valid_count": len(ok_pts),
-        "cx": cx,
-        "top_y": top_y,
-        "neck": neck,
-        "hips": hips,
-        "knees": knees,
-        "ankles": ankles if ankles_in else None,
-        "span_ankle": span_ankle if ankles_in else 0.0,
-        "span_knee": span_knee,
-        "span_hip": span_hip,
-        "ratio_est": round(ratio_est, 3),
-        "ground_y_est": round(gy_est, 3),
+        "ok": True, "valid_count": len(ok_pts), "cx": cx, "top_y": top_y,
+        "neck": neck, "hips": hips, "knees": knees, "ankles": ankles if ankles_in else None,
+        "span_ankle": span_ankle if ankles_in else 0.0, "span_knee": span_knee, "span_hip": span_hip,
+        "ratio_est": round(ratio_est, 3), "ground_y_est": round(gy_est, 3),
         "x_est": round(max(0.10, min(0.90, cx / float(W))), 3),
-        "posture_cue": posture_cue,
-        "facing_cue": facing_cue,
+        "posture_cue": posture_cue, "facing_cue": facing_cue,
     }
 
 
 def infer_head_facing(pose_json, W, H):
-    """SDPose 18 点（鼻/双眼/双耳/双肩）→ 6 档朝向；无骨架返回空串。"""
+    """SDPose 18 点过滤幻觉点后给 6 档朝向；无骨架返回空串。"""
     pts, pw, ph = _best_person_pts(pose_json)
     if not pts:
         return ""
-    sx = (W / float(pw)) if pw > 0 else 1.0
-    sy = (H / float(ph)) if ph > 0 else 1.0
-
-    def g(i):
-        return _vpt(pts, i, sx, sy)
-
-    nose, reye, leye = g(sbm.NOSE), g(sbm.REYE), g(sbm.LEYE)
-    rear, lear, rs, ls = g(sbm.REAR), g(sbm.LEAR), g(sbm.RS), g(sbm.LS)
+    sx, sy = (W / float(pw)) if pw > 0 else 1.0, (H / float(ph)) if ph > 0 else 1.0
+    _, _, sw_est, _, vf = sbm.head_scale_and_valid(pts, W, H, sx=sx, sy=sy, thr=0.20)
+    nose, reye, leye, rear, lear = vf.get(sbm.NOSE), vf.get(sbm.REYE), vf.get(sbm.LEYE), vf.get(sbm.REAR), vf.get(sbm.LEAR)
+    rs, ls = _vpt(pts, sbm.RS, sx, sy), _vpt(pts, sbm.LS, sx, sy)
     eyes = [p for p in (reye, leye) if p]
     if not eyes and not nose:
         return "back"
@@ -225,10 +211,11 @@ def infer_head_facing(pose_json, W, H):
     if nose and eyes:
         mid = sum(p[0] for p in eyes) / float(len(eyes))
         score += max(-2.4, min(2.4, (nose[0] - mid) / (span * 0.32))) * 1.6
+    ear_w = 0.6 if (reye and leye) else 2.2
     if rear and not lear:
-        score += 2.2
+        score += ear_w
     elif lear and not rear:
-        score -= 2.2
+        score -= ear_w
     if reye and not leye:
         score += 1.2
     elif leye and not reye:
@@ -252,45 +239,38 @@ def _clean_probe_scene(scene_text):
 
 def probe_natural_scale(bg_draft, char_text, scene_text, neg_scene, scene_lora, env_weight,
                         W, H, steps_dir, seed, run_job, cfg=5.5, model=""):
-    """让模型看着刚画出的空景底稿跑 10 步轻量 i2i 试站，测量自然透视身高与站位。"""
+    """用空景底稿跑 10 步轻量 i2i 试站，测自然透视身高与站位。"""
     contour = slim.contour_summary(char_text) if char_text else "1girl, solo"
     clean_sc = _clean_probe_scene(scene_text)
-    probe_pos = ", ".join(x for x in (
-        "(1girl, solo, standing in scene, natural perspective scale, realistic human height:1.22)",
-        contour, clean_sc
-    ) if x)
-    probe_neg = ", ".join(x for x in (
-        str(neg_scene or "").strip(),
-        "2girls, multiple girls, crowd, extra people, giant, miniature, doll, close-up portrait"
-    ) if x)
+    probe_pos = ", ".join(x for x in ("(1girl, solo, standing in scene, natural perspective scale, realistic human height:1.22)", contour, clean_sc) if x)
+    probe_neg = ", ".join(x for x in (str(neg_scene or "").strip(), "2girls, multiple girls, crowd, extra people, giant, miniature, doll, close-up portrait") if x)
     sl_w = round(min(0.45, max(0.0, float(env_weight or 0.70) * 0.55)), 2)
     probe_loras = [{"name": scene_lora, "weight": sl_w}] if (scene_lora and sl_w > 0) else []
     probe_dst = os.path.join(steps_dir, "00_scale_probe.png")
 
-    for attempt, (dn, sd) in enumerate([(0.76, int(seed) + 5), (0.84, int(seed) + 15)]):
-        job = {
-            "prompt": probe_pos, "negative": probe_neg, "width": W, "height": H,
-            "steps": 10, "cfg": float(cfg or 5.5), "seed": sd, "loras": probe_loras,
-            "prefix": "BCHAR_PROBE", "mode": "i2i", "reference": os.path.abspath(bg_draft), "denoise": dn, "save_to": "paper",
-            **({"model": model} if model else {}),
-        }
-        res_p = run_job(job, "自然比例探测(%d)" % (attempt + 1))
-        Image.open(res_p).convert("RGB").save(probe_dst)
+    sc = min(1.0, 832.0 / float(max(W, H)))
+    pw, ph = parts.align8(W * sc, 256, 832), parts.align8(H * sc, 256, 832)
+    kx, ky = W / float(pw), H / float(ph)
+    for attempt, (dn, sd) in enumerate([(0.80, int(seed) + 5), (0.86, int(seed) + 15)]):
+        job = {"prompt": probe_pos, "negative": probe_neg, "width": pw, "height": ph, "steps": 10, "cfg": float(cfg or 5.5),
+               "seed": sd, "loras": probe_loras, "prefix": "BCHAR_PROBE", "mode": "i2i", "reference": os.path.abspath(bg_draft),
+               "denoise": dn, "save_to": "paper", **({"model": model} if model else {})}
+        Image.open(run_job(job, "自然比例探测(%d)" % (attempt + 1))).convert("RGB").save(probe_dst)
         pj = parts.detect_safe(probe_dst).get("json")
-        info = analyze_skeleton(pj, W, H)
+        info = analyze_skeleton(pj, pw, ph)
         if info.get("ok"):
-            print("[b_char] scale_probe PASS dn=%.2f -> ratio=%.3f gy=%.3f x=%.3f (%s %s)" % (
-                dn, info["ratio_est"], info["ground_y_est"], info["x_est"],
-                info.get("posture_cue") or "-", info.get("facing_cue") or "-"
-            ), flush=True)
+            if pw != W or ph != H:
+                info["cx"] *= kx; info["top_y"] *= ky
+                for k in ("neck", "hips", "knees", "ankles"):
+                    if info.get(k): info[k] = (info[k][0] * kx, info[k][1] * ky)
+                for k in ("span_ankle", "span_knee", "span_hip"):
+                    info[k] = float(info.get(k) or 0.0) * ky
+            print("[b_char] scale_probe PASS dn=%.2f -> ratio=%.3f gy=%.3f x=%.3f" % (dn, info["ratio_est"], info["ground_y_est"], info["x_est"]), flush=True)
             return {"ok": True, "image": probe_dst, "denoise": dn, "info": info}
 
     fb_ratio = 0.48 if H > W else 0.38
-    print("[b_char] scale_probe 未检出完整骨架，温和回退 ratio=%.2f" % fb_ratio, flush=True)
-    return {
-        "ok": False, "image": probe_dst, "denoise": 0.84,
-        "info": {"ok": False, "ratio_est": fb_ratio, "ground_y_est": 0.90, "x_est": 0.38, "posture_cue": "", "facing_cue": ""},
-    }
+    return {"ok": False, "image": probe_dst, "denoise": 0.86,
+            "info": {"ok": False, "ratio_est": fb_ratio, "ground_y_est": 0.90, "x_est": 0.38, "posture_cue": "", "facing_cue": ""}}
 
 
 def place_matte_by_probe(matte_uncropped, card_pose_json, card_size, probe_res, W, H,
@@ -391,30 +371,25 @@ def extra_posture_cues(c, pose_mode, pinfo, facing_cue):
 
 
 def build_contact_canvas(bg_draft, card_w, card_h, cx, gy, ratio, out_path=None):
-    """按空景目标站位裁出对应透视区，提取去色淡环境接触描边叠在中性灰底上，供人物卡生成贴合椅面/地面/栏杆。"""
+    """按空景站位裁切透视区并提取淡环境轮廓叠在中性灰底上，供人物卡贴合地景。"""
     import numpy as np
     from PIL import ImageFilter
 
     bg = Image.open(bg_draft).convert("L").filter(ImageFilter.GaussianBlur(1.3))
     W, H = bg.size
     h_bg = max(64.0, float(ratio or 0.40) * H)
-    h_card = 0.76 * card_h
-    s = h_bg / h_card
-    crop_w, crop_h = card_w * s, card_h * s
-    x_bg, y_top_bg = float(cx or 0.40) * W, float(gy or 0.88) * H - h_bg
-    x0 = int(round(x_bg - crop_w * 0.50))
-    y0 = int(round(y_top_bg - 0.16 * crop_h))
+    s = h_bg / (0.76 * card_h)
+    cw, ch = card_w * s, card_h * s
+    x0 = int(round(float(cx or 0.40) * W - cw * 0.50))
+    y0 = int(round(float(gy or 0.88) * H - h_bg - 0.16 * ch))
     arr = np.asarray(bg, dtype=np.float32)
-    xs = np.clip(np.linspace(x0, x0 + crop_w - 1, card_w).round().astype(int), 0, W - 1)
-    ys = np.clip(np.linspace(y0, y0 + crop_h - 1, card_h).round().astype(int), 0, H - 1)
+    xs = np.clip(np.linspace(x0, x0 + cw - 1, card_w).round().astype(int), 0, W - 1)
+    ys = np.clip(np.linspace(y0, y0 + ch - 1, card_h).round().astype(int), 0, H - 1)
     g = arr[np.ix_(ys, xs)]
-    gx = np.abs(np.diff(g, axis=1, prepend=g[:, :1]))
-    gy_d = np.abs(np.diff(g, axis=0, prepend=g[:1, :]))
+    gx, gy_d = np.abs(np.diff(g, axis=1, prepend=g[:, :1])), np.abs(np.diff(g, axis=0, prepend=g[:1, :]))
     edge = np.clip((np.hypot(gx, gy_d) - 7.0) / 28.0, 0.0, 1.0)
     canvas = np.clip(144.0 - edge * 50.0, 60.0, 180.0).astype(np.uint8)
     out = Image.fromarray(np.stack([canvas, canvas, canvas], axis=-1), "RGB")
     if out_path:
-        os.makedirs(os.path.dirname(out_path), exist_ok=True)
-        out.save(out_path)
-        return out_path
+        os.makedirs(os.path.dirname(out_path), exist_ok=True); out.save(out_path); return out_path
     return out

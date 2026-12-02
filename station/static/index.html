@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" sizes="256x256" href="/icon_256.png?v=3">
   <link rel="apple-touch-icon" href="/icon_256.png?v=3">
 <title>SUNLOOM · 织日</title>
-<link rel="stylesheet" href="/style.css?v=157">
+<link rel="stylesheet" href="/style.css?v=164">
   <link rel="stylesheet" href="/pick.css?v=2">
   <link rel="stylesheet" href="/toolbar.css?v=5">
   <link rel="stylesheet" href="/garment.css?v=2">
@@ -65,20 +65,33 @@
       <div class="top-row">
         <div id="validate-bar" class="validate-bar ok">结构检查：等待积木…</div>
         <div class="top-actions">
-          <button class="primary" id="btn-random" title="按场景/服装/机位合理组合">🎲 随机一套</button>
-          <span class="tb-sep"></span>
-          <button class="ghost" id="btn-rand-scene" title="只换场景，其他不动">只换场景</button>
-          <button class="ghost" id="btn-rand-outfit" title="只换服装，其他不动">只换服装</button>
-          <button class="ghost" id="btn-rand-pose" title="只换动作，其他不动">只换动作</button>
-          <button class="ghost" id="btn-rand-cam" title="只换视角/机位，其他不动">只换视角</button>
-          <span class="tb-sep"></span>
+          <div class="rand-dock" role="group" aria-label="随机灵感工具">
+            <button class="primary rand-main" id="btn-random" title="按场景/服装/机位/光影无冲突组合一套">
+              <svg class="rand-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.2" y="2.2" width="11.6" height="11.6" rx="2.6"/><circle cx="5.4" cy="5.4" r=".75" fill="currentColor" stroke="none"/><circle cx="10.6" cy="5.4" r=".75" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r=".75" fill="currentColor" stroke="none"/><circle cx="5.4" cy="10.6" r=".75" fill="currentColor" stroke="none"/><circle cx="10.6" cy="10.6" r=".75" fill="currentColor" stroke="none"/></svg>
+              <span>随机一套</span>
+            </button>
+            <div class="rand-dims" role="group" aria-label="局部微调">
+              <span class="rand-tag">只换</span>
+              <button class="rand-dim" data-dim="scene" id="btn-rand-scene" title="只换场景，并自动联动光影/机位/动作">
+                <svg class="rand-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M2.6 11.2 6 7.8l2.5 2.4 1.9-1.8 3 2.8"/><circle cx="10.6" cy="5.6" r="1" fill="currentColor" stroke="none"/></svg>
+                <span>场景</span>
+              </button>
+              <button class="rand-dim" data-dim="outfit" id="btn-rand-outfit" title="只换服装，并自动联动穿法/袜饰/头饰/动作">
+                <svg class="rand-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3 8 4.4 10.5 3l3 2.1-1.3 2.5-1.5-.8V13H5.3V6.8l-1.5.8L2.5 5.1 5.5 3Z"/></svg>
+                <span>服装</span>
+              </button>
+              <button class="rand-dim" data-dim="pose" id="btn-rand-pose" title="只换动作，并自动联动手部/视线/光影">
+                <svg class="rand-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="3.2" r="1.4"/><path d="M4.2 6.8 8 5.8l3.8 1"/><path d="M8 5.8v3.6l-2.3 4"/><path d="m8 9.4 2.4 4"/></svg>
+                <span>动作</span>
+              </button>
+              <button class="rand-dim" data-dim="cam" id="btn-rand-cam" title="只换视角/机位，并自动联动景别/构图/动作">
+                <svg class="rand-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 5.2V3.8A1.6 1.6 0 0 1 3.8 2.2h1.4M10.8 2.2h1.4a1.6 1.6 0 0 1 1.6 1.6v1.4M13.8 10.8v1.4a1.6 1.6 0 0 1-1.6 1.6h-1.4M5.2 13.8H3.8a1.6 1.6 0 0 1-1.6-1.6v-1.4"/><circle cx="8" cy="8" r="2.2"/></svg>
+                <span>视角</span>
+              </button>
+            </div>
+          </div>
           <span class="tb-sep"></span>
           <button class="ghost" id="btn-smartfix" title="一键修正：按规则检查积木冲突（多机位 / 性别 / 背影光 / 正负串道），只改积木不改画面">一键修正</button>
-          <span class="tb-sep"></span>
-          <span class="tb-sep"></span>
-          
-          <span class="tb-sep"></span>
-          
           <span class="tb-sep"></span>
           <select id="guide-mode" title="分类光引导：亮起的分类表示还缺这类积木；悬停可看建议积木" style="height:30px;border-radius:15px;background:transparent;color:inherit;border:1px solid rgba(255,255,255,.14);font-size:12px">
             <option value="free">引导：自由</option>
@@ -89,7 +102,7 @@
           </select>
           <span class="tb-sep"></span>
           <button class="ghost" id="coop-toggle" title="合作模式（重映）：场景 + 人物一次成板，再精修脸手（约 2 分 50 秒）">合作模式</button>
-          </div>
+        </div>
       </div>
       <div class="lane card" data-lane="positive">
         <div class="card-head">
@@ -237,11 +250,11 @@
             </div>
             <div class="field" style="flex:0.8">
               <label>环境 LoRA 权重</label>
-              <input id="coop-env-w" type="number" step="0.05" min="0" max="1.5" value="0.70" title="阶段1 出板环境厚涂默认 0.70">
+              <input id="coop-env-w" type="number" step="0.05" min="0" max="1.5" value="1.00" title="阶段1 出板环境厚涂默认 1.00">
             </div>
             <div class="field" style="flex:0.8">
               <label>人物 LoRA 权重</label>
-              <input id="coop-char-w" type="number" step="0.05" min="0" max="1.5" value="0.85" title="选人物画师时自动带出推荐合作权重，可手动微调">
+              <input id="coop-char-w" type="number" step="0.05" min="0" max="1.5" value="0.65" title="选人物画师时自动带出推荐合作权重，可手动微调">
             </div>
           </div>
           <div class="row2" style="margin-top:6px;align-items:flex-end">
@@ -264,9 +277,10 @@
           </div>
           <div id="coop-bchar-bar" class="row2" style="margin-top:6px;align-items:flex-end" hidden>
             <div class="field" style="flex:1">
-              <label>B 线版本（镜头优先为默认）</label>
+              <label>B 线版本（the_final 热插拔解耦为默认）</label>
               <select id="coop-b-variant">
-                <option value="b_lens" selected>新 B · 镜头优先（推荐）</option>
+                <option value="the_final" selected>终极版 · 热插拔解耦（推荐）</option>
+                <option value="b_lens">新 B · 镜头优先（稳态对照）</option>
                 <option value="b_char">B · 绑骨/空景（V1.5）</option>
                 <option value="b">旧 B · 双画原型（对照基线）</option>
               </select>
@@ -882,6 +896,11 @@
       <div class="card-head"><h3>配方记录</h3><span class="hint" id="rc-count"></span>
         <button class="ghost tiny" id="rc-compare" style="margin-left:auto">对比选中</button>
         <button class="ghost tiny" id="rc-backfill" style="margin-left:auto">回填历史</button></div>
+      <div class="rc-filter" id="rc-filter">
+        <button class="ghost tiny on" data-kind="all">全部</button>
+        <button class="ghost tiny" data-kind="coop">合作模式</button>
+        <button class="ghost tiny" data-kind="single">单图</button>
+      </div>
       <div id="rc-list" class="rc-list"></div>
     </div>
     <div class="card">
@@ -1208,20 +1227,21 @@ window.addEventListener('error', function (e) {
 </script>
 <script src="/js/util.js?v=2"></script>
 <script src="/js/coop_launch.js?v=1"></script>
-  <script src="/js/lora.js?v=50"></script>
+  <script src="/js/lora.js?v=51"></script>
   <script src="/js/transparency.js?v=2"></script>
-  <script src="/js/rand_framing.js?v=3"></script>
-  <script src="/js/rand_scenes.js?v=7"></script>
-  <script src="/js/rand_rules.js?v=4"></script>
-  <script src="/js/rand_mutate.js?v=6"></script>
-  <script src="/js/random.js?v=4"></script>
-  <script src="/js/garment_io.js?v=2"></script>
+  <script src="/js/rand_framing.js?v=8"></script>
+  <script src="/js/rand_scenes.js?v=8"></script>
+  <script src="/js/rand_meta.js?v=3"></script>
+  <script src="/js/rand_rules.js?v=7"></script>
+  <script src="/js/rand_mutate.js?v=9"></script>
+  <script src="/js/random.js?v=8"></script>
+  <script src="/js/garment_io.js?v=5"></script>
   <script src="/js/garment.js?v=2"></script>
-  <script src="/js/coop_pipe.js?v=8"></script>
+  <script src="/js/coop_pipe.js?v=9"></script>
   <script src="/js/pose3d_ik.js?v=1"></script>
   <script src="/js/pose3d.js?v=5"></script>
   <script src="/js/pose2d.js?v=5"></script>
-<script src="/app.js?v=452"></script>
+<script src="/app.js?v=467"></script>
 <div id="cmdbar" class="cmdbar"><div class="cmd-box">
   <input id="cmd-input" placeholder="输入积木名 / 分类 / 关键词，回车加入正向   (Ctrl/⌘ + K)">
   <div id="cmd-list" class="cmd-list"></div>
@@ -1230,6 +1250,7 @@ window.addEventListener('error', function (e) {
 <div id="coop-float" hidden>
   <div class="cf-row"><span id="coop-float-phase">合作模式</span><span id="coop-float-pct">0%</span></div>
   <div class="pbar"><i id="coop-float-bar"></i></div>
+  <div class="cf-sub" id="coop-float-eta"></div>
 </div>
 </body>
 </html>

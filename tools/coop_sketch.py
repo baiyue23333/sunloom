@@ -63,7 +63,7 @@ def run(prompt, neg, prefix, loras, seed, w, h, mode="t2i", ref="", mask="", den
             if not imgs:
                 raise RuntimeError("生成失败: " + str(j.get("result", {}).get("error")))
             return imgs[0]
-        time.sleep(2)
+        time.sleep(0.8 if (time.time() - t0) < 8.0 else 1.5)
     raise TimeoutError("超时")
 
 
@@ -116,6 +116,8 @@ def main():
 
     scene_txt = args.prompt_scene or SCENES[args.scene]
     light = LIGHT_TEXT[args.light]
+    import mem_plan
+    mem_plan.preclean_if_low(4500, "sketch_preclean")
 
     # 0) 构图稿
     if args.sketch:
@@ -170,9 +172,12 @@ def main():
     ch = Image.open(ch_path).convert("RGB")
     print("   ", ch_path, flush=True)
 
-    alpha = try_rembg(ch)
-    if alpha is None:
-        alpha = ch.convert("RGBA")
+    import cutout
+    try:
+        m = cutout.make_matte(ch_path, backend="birefnet", crop=False)
+        alpha = (Image.open(m) if isinstance(m, str) else m).convert("RGBA")
+    except Exception:
+        alpha = try_rembg(ch) or ch.convert("RGBA")
     alpha.save(os.path.join(out_dir, "char.png"))
 
     # 3) 合成
@@ -208,8 +213,14 @@ def main():
     ex3 = expand([{"token": "", "text": "(a girl standing on the ground:1.2), (" + light + ":1.15), (contact shadow:1.2)",
                    "weight": 1, "enabled": True}],
                  [{"token": "", "text": "(letterbox:1.2)", "weight": 1, "enabled": True}])
-    fused = run(ex3["positive"], ex3["negative"], "COOP2_fuse", [], args.seed, W, H,
-                mode="inpaint", ref=raw, mask=mask_name, denoise=0.07, steps=24, cfg=4.8)
+    try:
+        fused = run(ex3["positive"], ex3["negative"], "COOP2_fuse", [], args.seed, W, H,
+                    mode="inpaint", ref=raw, mask=mask_name, denoise=0.07, steps=24, cfg=4.8)
+    finally:
+        try:
+            os.remove(os.path.join(CI, mask_name))
+        except OSError:
+            pass
     Image.open(fused).convert("RGB").save(os.path.join(out_dir, "comp.png"))
 
     json.dump({"mode": "coop2", "created": stamp, "sketch": os.path.join(out_dir, "sketch.png"),

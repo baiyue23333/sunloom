@@ -21,10 +21,14 @@ def _comfy(path, payload=None, timeout=120):
 
 def estimate_depth_and_sky(bg_path, steps_dir, model_name="depth_anything_3_mono_large.safetensors",
                            resolution=756, timeout=180):
-    """调用 ComfyUI 原生 Depth Anything 3，返回 (depth_png_path, sky_mask_png_path)。"""
+    """调用 ComfyUI 原生 Depth Anything 3，返回 (depth_png_path, sky_mask_png_path)；同步骤内复用已落盘结果。"""
+    depth_dst = os.path.join(steps_dir, "01d_da3_depth.png")
+    sky_dst = os.path.join(steps_dir, "01d_da3_sky.png")
+    if os.path.isfile(depth_dst) and os.path.isfile(sky_dst):
+        return depth_dst, sky_dst
     try:
         import mem_plan
-        mem_plan.schedule("birefnet", unet=model_name, reason="da3_depth_occlude", context="coop")
+        mem_plan.schedule("da3", unet=model_name, reason="da3_depth_occlude", context="coop")
     except Exception:
         pass
     name = f"da3_{int(time.time() * 1000)}_{os.getpid()}.png"
@@ -123,7 +127,17 @@ def apply_depth_occlusion(bg_path, comp_img, box, ground_y, steps_dir):
     mask.save(os.path.join(steps_dir, "04_da3_fg_mask.png"))
     out = comp_img.convert("RGB").copy()
     out.paste(bg, (0, 0), mask)
-    return out, True, f"depth_applied:{final_cov:.3f}(d_ground={d_ground:.1f})"
+    return out, True
+
+
+def _blur_bg_only(base, bg_w, radius):
+    """只对掩码外背景像素做归一化高斯虚化，防止人物发丝/衣物像素混入周边背景形成暗晕或拖尾。"""
+    rad = float(radius)
+    num_im = Image.fromarray(np.clip(base * bg_w[..., None], 0, 255).astype(np.uint8), "RGB").filter(ImageFilter.GaussianBlur(rad))
+    den_im = Image.fromarray(np.clip(bg_w * 255.0, 0, 255).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(rad))
+    num = np.asarray(num_im, dtype=np.float32)
+    den = np.asarray(den_im, dtype=np.float32)[..., None] / 255.0
+    return np.where(den > 0.02, num / np.maximum(den, 1e-3), base)
 
 
 def apply_ground_bite(bg_path, comp_img, char_alpha_placed, box):
@@ -155,3 +169,37 @@ def apply_ground_bite(bg_path, comp_img, char_alpha_placed, box):
     out = comp_img.convert("RGB").copy()
     out.paste(bg, (0, 0), mask)
     return out, True
+
+
+def apply_depth_bokeh(plate_path, body_mask, steps_dir, max_radius=5.5):
+    """基于 DA3 单目深度对人物身后的远景分级虚化，焦平面与人物及近于人物的物体保持锐利。"""
+    depth_p, _ = estimate_depth_and_sky(plate_path, steps_dir)
+    im = Image.open(plate_path).convert("RGB")
+    W, H = im.size
+    d = np.asarray(Image.open(depth_p).convert("L").resize((W, H), Image.BILINEAR), dtype=np.float32)
+    a = np.asarray(body_mask.convert("L").resize((W, H), Image.BILINEAR), dtype=np.float32)
+    fg = a > 128.0
+    if not fg.any():
+        return plate_path, "no_subject"
+    d_subj = float(np.median(d[fg]))
+    if d_subj < 24.0:
+        return plate_path, "depth_too_flat"
+    fg_guard = Image.fromarray((a > 36.0).astype(np.uint8) * 255, "L").filter(ImageFilter.MaxFilter(9))
+    bg_w = 1.0 - (np.asarray(fg_guard, dtype=np.float32) / 255.0)
+    far = np.clip((d_subj - d - max(12.0, d_subj * 0.12)) / max(32.0, d_subj * 0.55), 0.0, 1.0)
+    far = far * bg_w
+    if float((far > 0.25).mean()) < 0.08:
+        return plate_path, "no_far_bg"
+    base = np.asarray(im, dtype=np.float32)
+    b1 = _blur_bg_only(base, bg_w, max(1.2, max_radius * 0.38))
+    b2 = _blur_bg_only(base, bg_w, max(2.0, max_radius * 0.72))
+    b3 = _blur_bg_only(base, bg_w, float(max_radius))
+    t1 = np.clip(far * 2.0, 0.0, 1.0)[..., None]
+    t2 = np.clip((far - 0.35) / 0.35, 0.0, 1.0)[..., None]
+    t3 = np.clip((far - 0.70) / 0.30, 0.0, 1.0)[..., None]
+    out = base * (1.0 - t1) + b1 * t1
+    out = out * (1.0 - t2) + b2 * t2
+    out = out * (1.0 - t3) + b3 * t3
+    dst = os.path.join(steps_dir, "01e_depth_bokeh.png")
+    Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGB").save(dst)
+    return dst, "bokeh_applied:r%.1f" % max_radius

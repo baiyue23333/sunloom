@@ -74,6 +74,8 @@ def run_char_first_pipeline(c, steps_dir, scene_loras, char_loras, detail_loras,
     facing_cue = "from behind, back view" if pose_cfg.get("facing") == "back" else ""
 
     # 1. 空景底稿先行，auto 模式下先看景试站探测自然比例与站位
+    import mem_plan
+    mem_plan.preclean_if_low(4500, "01b_bg_preclean", mp=mp)
     mp.schedule("anima", note="01b_bg_draft")
     bg_raw = run_job({
         "prompt": dedup_join("(empty scene, no people, no humans:1.35)", c["scene"], persp_cue, "intricate background architecture and sky"),
@@ -108,24 +110,24 @@ def run_char_first_pipeline(c, steps_dir, scene_loras, char_loras, detail_loras,
     c_x = pinfo.get("x_est") if (ratio_mode == "auto" and pinfo.get("ok") and not c.get("x_locked")) else (c["x"] or 0.36)
     c_gy = pinfo.get("ground_y_est") if (ratio_mode == "auto" and pinfo.get("ok")) else (c["ground_y"] or 0.90)
     c_rt = pinfo.get("ratio_est") if (ratio_mode == "auto" and pinfo.get("ok")) else (c["ratio"] or 0.42)
-    contact_ref = scale_probe.build_contact_canvas(bg_draft, 832, 1152, c_x, c_gy, c_rt,
+    contact_ref = scale_probe.build_contact_canvas(bg_draft, 768, 1024, c_x, c_gy, c_rt,
                                                    out_path=os.path.join(steps_dir, "00_contact_sketch.png"))
     pose_str = float(pose_cfg.get("strength") or (1.25 if pose_mode == "2d" else 0.62))
     pose_end = float(pose_cfg.get("end") or (0.48 if pose_mode == "2d" else 0.30))
     pose_char_p = None
     if pose_mode == "2d" and pose2d.pose2d_lllite_name():
-        pose_char_p = pose2d.resolve_pose2d_image(pose_cfg, (832, 1152), cx=0.5, gy=0.92, ratio=0.76, out_path=os.path.join(steps_dir, "00_pose_char.png"))
+        pose_char_p = pose2d.resolve_pose2d_image(pose_cfg, (768, 1024), cx=0.5, gy=0.92, ratio=0.76, out_path=os.path.join(steps_dir, "00_pose_char.png"))
         if pose_char_p:
             mf["pose"] = {**pose_cfg, "mode": "2d", "patch": pose2d.pose2d_lllite_name()}
-            c_raw = pose2d.run_job_with_pose2d(pose_char_p, c_prompt, c_neg, 832, 1152, char_steps, c["cfg"], c["seed"] + 11, c_loras, "BCHAR_CHAR2D", ref_img_path=contact_ref, denoise=0.89, model=c["model"], strength=pose_str, end_percent=pose_end)
+            c_raw = pose2d.run_job_with_pose2d(pose_char_p, c_prompt, c_neg, 768, 1024, char_steps, c["cfg"], c["seed"] + 11, c_loras, "BCHAR_CHAR2D", ref_img_path=contact_ref, denoise=0.89, model=c["model"], strength=pose_str, end_percent=pose_end)
     elif pose_mode == "3d" and pose3d.pose_lllite_name():
-        pose_char_p = pose3d.resolve_pose_image(pose_cfg, (832, 1152), cx=0.5, gy=0.92, ratio=0.76, out_path=os.path.join(steps_dir, "00_pose_char.png"))
+        pose_char_p = pose3d.resolve_pose_image(pose_cfg, (768, 1024), cx=0.5, gy=0.92, ratio=0.76, out_path=os.path.join(steps_dir, "00_pose_char.png"))
         if pose_char_p:
             mf["pose"] = {**pose_cfg, "mode": "3d", "patch": pose3d.pose_lllite_name()}
-            c_raw = pose3d.run_job_with_pose(pose_char_p, c_prompt, c_neg, 832, 1152, char_steps, c["cfg"], c["seed"] + 11, c_loras, "BCHAR_CHAR3D", ref_img_path=contact_ref, denoise=0.89, model=c["model"], strength=pose_str, end_percent=pose_end)
+            c_raw = pose3d.run_job_with_pose(pose_char_p, c_prompt, c_neg, 768, 1024, char_steps, c["cfg"], c["seed"] + 11, c_loras, "BCHAR_CHAR3D", ref_img_path=contact_ref, denoise=0.89, model=c["model"], strength=pose_str, end_percent=pose_end)
     if not pose_char_p:
         c_raw = run_job({
-            "prompt": c_prompt, "negative": c_neg, "width": 832, "height": 1152, "steps": char_steps, "cfg": c["cfg"],
+            "prompt": c_prompt, "negative": c_neg, "width": 768, "height": 1024, "steps": char_steps, "cfg": c["cfg"],
             "seed": c["seed"] + 11, "loras": c_loras, "prefix": "BCHAR_CHAR", "mode": "i2i", "reference": contact_ref, "denoise": 0.89, "save_to": "paper",
             **({"model": c["model"]} if c["model"] else {}),
         }, "接触轮廓人物卡")
@@ -227,6 +229,7 @@ def run_char_first_pipeline(c, steps_dir, scene_loras, char_loras, detail_loras,
                                              c["seed"] + 100, run_job, cfg=c["cfg"], model=c["model"],
                                              steps=max(16, env_steps - 2), denoise=0.38)
 
+    pix_changed = bool(c.get("tile_bg", False))
     if layer_mode in ("two_half", "three_depth"):
         s_box = [int(v * (W2 / float(W))) for v in box]
         clean_bg_up = os.path.join(steps_dir, "01b_clean_bg_up.png")
@@ -240,11 +243,13 @@ def run_char_first_pipeline(c, steps_dir, scene_loras, char_loras, detail_loras,
             print("[b_char] 脚底纹理咬合: %s" % ("applied" if ok_bite else "skipped"), flush=True)
             if ok_bite:
                 out_im.save(cur_bg)
+                pix_changed = True
         else:
             out_im, ok_occ, note = depth_occlude.apply_depth_occlusion(clean_bg_up, Image.open(cur_bg), s_box, used_gy, steps_dir)
             print("[b_char] DA3 前景提层: %s" % note, flush=True)
             if ok_occ:
                 out_im.save(cur_bg)
+                pix_changed = True
 
-    pose_final = parts.detect_safe(cur_bg).get("json") or pose_up
+    pose_final = (parts.detect_safe(cur_bg).get("json") or pose_up) if pix_changed else pose_up
     return cur_bg, pose_final

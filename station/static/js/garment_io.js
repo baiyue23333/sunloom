@@ -1,13 +1,15 @@
 'use strict';
 
 // 服装页：左侧 服装/部件/发饰列表、悬停预览、部件发饰编辑、手持物与武器编辑
-const PREVIEW_VER = '20261113c';
+const PREVIEW_VER = '20261202a';
 let _gmHoverCard = null;
 let _gmHoverTimer = null;
+let _gmHoverTarget = null;
 let _gmHoverGlobalBound = false;
 
 function hideGarmentHover() {
   if (_gmHoverTimer) { clearTimeout(_gmHoverTimer); _gmHoverTimer = null; }
+  _gmHoverTarget = null;
   if (_gmHoverCard) { _gmHoverCard.remove(); _gmHoverCard = null; }
   document.querySelectorAll('.garment-hover').forEach(el => el.remove());
 }
@@ -24,13 +26,20 @@ function bindGarmentHover() {
   if (!box.dataset.hoverLeaveBound) {
     box.dataset.hoverLeaveBound = '1';
     box.addEventListener('mouseleave', hideGarmentHover);
+    box.addEventListener('mousemove', e => {
+      const it = e.target && e.target.closest ? e.target.closest('.gm-item[data-key]') : null;
+      if (!it) { if (_gmHoverTarget || _gmHoverCard) hideGarmentHover(); return; }
+      if (it !== _gmHoverTarget && typeof it.onmouseenter === 'function') it.onmouseenter();
+    });
   }
   $$('#gm-list .gm-item[data-key]').forEach(el => {
     el.addEventListener('mouseleave', hideGarmentHover);
     el.onmouseenter = () => {
+      if (_gmHoverTarget === el && (_gmHoverTimer || _gmHoverCard)) return;
       hideGarmentHover();
+      _gmHoverTarget = el;
       _gmHoverTimer = setTimeout(() => {
-        if (!el.isConnected || !el.matches(':hover')) return;
+        if (!el.isConnected || _gmHoverTarget !== el) return;
         const key = el.dataset.key;
         const g = (S.garments || {})[key] || {};
         const r = el.getBoundingClientRect();
@@ -42,8 +51,9 @@ function bindGarmentHover() {
           encodeURIComponent(key) + '&v=' + encodeURIComponent(PREVIEW_VER) +
           '" onerror="this.parentNode.parentNode.dataset.empty=1">' +
           '</figure></div>' +
-          '<div class="hint" style="margin-top:6px">素体穿着效果；没有图说明还没生成</div>';
+          '<div class="hint" style="margin-top:6px">' + esc(g.note || '素体穿着效果；没有图说明还没生成') + '</div>';
         document.body.appendChild(card);
+        if (typeof hideTip === 'function') hideTip();
         _gmHoverCard = card;
         const clamp = () => {
           if (!_gmHoverCard || _gmHoverCard !== card) return;
@@ -120,7 +130,7 @@ function renderGarmentList(activeKey) {
     box.innerHTML = keys.length ? keys.map(k => {
       const g = gs[k] || {};
       const on = k === cur ? ' on' : '';
-      return '<div class="gm-item' + on + '" data-key="' + esc(k) + '" title="' + esc(g.note || '') + '">' +
+      return '<div class="gm-item' + on + '" data-key="' + esc(k) + '">' +
         '<b>' + esc(g.label || k) + '</b><span class="key">' + esc(k) + '</span>' +
         '<span class="use">' + esc(g.use_for || '') + (g.bind_enabled ? ' · 已绑型态/材质' : '') + '</span>' +
         '<span class="len">' + ((g.prompt || '').length) + ' 字符</span>' +

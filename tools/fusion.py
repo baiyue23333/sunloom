@@ -48,6 +48,76 @@ def lowfreq_match(card, plate, box, weight=0.55, radius=None):
     return im, ring
 
 
+def _env_field(orig_arr, bg_mask, radius, fallback):
+    """按掩码外背景像素做归一化高斯扩散，为身体不同高度提供局部方位环境光色。"""
+    if int(bg_mask.sum()) < 32:
+        return np.broadcast_to(np.asarray(fallback, dtype=np.float32), orig_arr.shape)
+    m = bg_mask.astype(np.float32)[..., None]
+    num_im = Image.fromarray(np.clip(orig_arr * m, 0, 255).astype(np.uint8), "RGB").filter(ImageFilter.GaussianBlur(radius))
+    den_im = Image.fromarray(np.clip(bg_mask.astype(np.float32) * 255.0, 0, 255).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(radius))
+    num = np.asarray(num_im, dtype=np.float32)
+    den = np.maximum(np.asarray(den_im, dtype=np.float32)[..., None] / 255.0, 1e-3)
+    field = np.clip(num / den, 0.0, 255.0)
+    low_cov = (den[..., 0] < 0.05)[..., None]
+    if low_cov.any():
+        field = np.where(low_cov, np.broadcast_to(np.asarray(fallback, dtype=np.float32), orig_arr.shape), field)
+    return field
+
+
+def _fg_low_lum(rgb_im, fg_mask, radius):
+    """前景掩码内归一化低频亮度场：严防亮背景跨边界渗入暗发/暗衣产生白晕。"""
+    lum = np.asarray(rgb_im.convert("L"), dtype=np.float32)
+    m = fg_mask.astype(np.float32)
+    num = np.asarray(Image.fromarray(np.clip(lum * m, 0, 255).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(radius)), dtype=np.float32)
+    den = np.maximum(np.asarray(Image.fromarray((m * 255.0).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(radius)), dtype=np.float32) / 255.0, 1e-3)
+    return np.clip(num / den, 0.0, 255.0)
+
+
+def adapt_body_tone(back_rgb, crop_img_rgb, crop_mask_l, plate, box, plate_strength=0.45, ring_strength=0.28):
+    """把 02_body 重绘拉回 01_plate 原有明暗并按局部方位吃进环境光，收紧边界羽化防亮背景黑发白晕。"""
+    m = np.asarray(crop_mask_l, dtype=np.float32)
+    fg = m > 128.0
+    if int(fg.sum()) < 32:
+        return back_rgb
+    new_arr = np.asarray(back_rgb.convert("RGB"), dtype=np.float32)
+    orig_arr = np.asarray(crop_img_rgb.convert("RGB"), dtype=np.float32)
+    orig_fg = orig_arr[fg].mean(axis=0)
+    new_fg = new_arr[fg].mean(axis=0)
+    near_ring = np.asarray(crop_mask_l.filter(ImageFilter.MaxFilter(15)), dtype=np.float32) > 32.0
+    bg_any = m < 16.0
+    bg = near_ring & bg_any
+    if int(bg.sum()) < 32:
+        bg = bg_any
+    ring = orig_arr[bg].mean(axis=0) if int(bg.sum()) >= 32 else np.array(ring_stats(plate, box), dtype=np.float32)
+    rad = max(12, min(64, int(max(orig_arr.shape[:2]) * 0.08)))
+    env_arr = _env_field(orig_arr, bg_any, rad, ring)
+    plate_d = np.clip((orig_fg - new_fg) * float(plate_strength), -32.0, 32.0)
+    # 零均值前景内空间低频亮度梯度继承：不与全局 plate_d 叠加、不渗入背景亮边，纯粹锁住 01_plate 原生方向性光斑与明暗梯度
+    l_rad = max(10, min(48, int(max(orig_arr.shape[:2]) * 0.05)))
+    orig_l = _fg_low_lum(crop_img_rgb, fg, l_rad)
+    new_l = _fg_low_lum(back_rgb, fg, l_rad)
+    diff_l = orig_l - new_l
+    spatial_l = np.clip((diff_l - float(diff_l[fg].mean())) * 0.42, -22.0, 22.0)[..., None]
+    raw_b = (env_arr - new_arr) * float(ring_strength)
+    lum_b = raw_b.mean(axis=-1, keepdims=True)
+    chroma_b = np.clip(raw_b - lum_b, -18.0, 18.0)
+    rim = (1.0 + 0.45 * (1.0 - np.clip((m - 64.0) / 140.0, 0.0, 1.0)))[..., None]
+    # 暗室向亮衣压暗允许外缘吃进阴影，亮天对暗衣只给微弱色偏、正提亮封顶 +6 防白边光环
+    safe_lum_b = np.where(lum_b < 0.0, np.clip(lum_b, -24.0, 0.0) * rim, np.clip(lum_b, 0.0, 6.0))
+    bounce_d = chroma_b * rim + safe_lum_b
+    delta = np.clip(plate_d[None, None, :] + spatial_l + bounce_d, -58.0, 58.0)
+    lum = (0.2126 * new_arr[..., 0] + 0.7152 * new_arr[..., 1] + 0.0722 * new_arr[..., 2]) / 255.0
+    edge = np.clip((m - 8.0) / 48.0, 0.0, 1.0)
+    w = (edge * (1.0 - 0.25 * np.clip(lum, 0.0, 1.0)))[..., None]
+    out = np.clip(new_arr + delta * w, 0.0, 255.0)
+    # 外缘半透区对亮背景下的暗发/暗衣防过亮白边：若新图比原图明度明显溢出，向原图外缘收敛
+    orig_lum = (0.2126 * orig_arr[..., 0] + 0.7152 * orig_arr[..., 1] + 0.0722 * orig_arr[..., 2]) / 255.0
+    rim_band = ((m > 8.0) & (m < 210.0) & (orig_lum < 0.48) & (lum > orig_lum + 0.06))[..., None]
+    if rim_band.any():
+        out = np.where(rim_band, out * 0.45 + orig_arr * 0.55, out)
+    return Image.fromarray(out.astype(np.uint8), "RGB")
+
+
 def ground_tangent(points, x):
     """地面折线在 x 处的切线角（像素坐标，y 向下）。"""
     pts = sorted([(float(p[0]), float(p[1])) for p in (points or [])])

@@ -44,7 +44,7 @@ def run(prompt,neg,prefix,loras,seed,steps=30,cfg=5.5,mode="t2i",ref="",mask="",
             imgs=(j.get("result") or {}).get("images") or []
             if not imgs: raise RuntimeError(str(j.get("result",{}).get("error")))
             return imgs[0]
-        time.sleep(2)
+        time.sleep(0.8 if (time.time()-t0)<8.0 else 1.5)
     raise TimeoutError("超时")
 
 def main():
@@ -66,6 +66,8 @@ def main():
     args=ap.parse_args()
 
     stamp=time.strftime("%Y%m%d_%H%M%S"); out=os.path.join(OUT,stamp); os.makedirs(out,exist_ok=True)
+    import mem_plan
+    mem_plan.preclean_if_low(4500, "gen_preclean")
     light=LIGHT[args.light]
 
     if args.bg and os.path.isfile(args.bg):
@@ -90,14 +92,15 @@ def main():
                             "(bright even lighting:1.15), (visible face and eyes:1.2), (standing on the ground:1.2)")
     ex2=expand([{"token":"","text":cp+", "+light,"weight":1,"enabled":True}],
                [{"token":"","text":"(silhouette:1.25), (backlit:1.15), (close-up:1.2), (two people:1.25)","weight":1,"enabled":True}])
-    gen=run(ex2["positive"],ex2["negative"],"GEN_char",[{"name":args.char_lora,"weight":args.char_weight}],
-            args.seed,mode="inpaint",ref=bg_path,mask=mask_name,denoise=args.denoise)
+    try:
+        gen=run(ex2["positive"],ex2["negative"],"GEN_char",[{"name":args.char_lora,"weight":args.char_weight}],
+                args.seed,mode="inpaint",ref=bg_path,mask=mask_name,denoise=args.denoise)
+    finally:
+        try: os.remove(os.path.join(CI,mask_name))
+        except OSError: pass
     print("   ",gen,flush=True)
 
-    print("[3/3] 低幅度统一（可选）…",flush=True)
-    fin=run("(unified lighting:1.1), (subtle film grain:1.03)","(text:1.2)","GEN_final",[],
-            args.seed,mode="i2i",ref=gen,denoise=0.12,steps=24,cfg=4.5)
-    Image.open(fin).convert("RGB").save(os.path.join(out,"comp.png"))
+    Image.open(gen).convert("RGB").save(os.path.join(out,"comp.png"))
     Image.open(bg_path).save(os.path.join(out,"bg.png"))
     json.dump({"mode":"gen","created":stamp,"bg":bg_path,"char_lora":args.char_lora,"scene_lora":args.scene_lora,
                "ratio":args.ratio,"ground_y":args.ground_y,"x":args.x,"light":args.light,"seed":args.seed,

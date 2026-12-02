@@ -469,7 +469,7 @@ def expand_blocks(positive, negative):
         pos = pos.replace(_RIGID_ID, "two-tone eyes, red right eye, grey left eye")
         rewrites.append({"rule": "id_natural_gaze", "detail": "非特写镜头下放宽 @ID_* 对称正脸眼位描述，保留鹅蛋脸/杏眼/长睫与右红左灰双色瞳"})
     if has_scene:
-        pos = re.sub(r"\b(?:two|three|four|five|six)\s+(?=[a-z])", "", pos, flags=re.I)
+        pos = re.sub(r"\b(?:two|three|four|five|six)\s+(?=(?:girls?|boys?|women|men|persons?|people|figures?)\b)", "", pos, flags=re.I)
     if has_scene and re.search(r"(?i)\b(?:clean|plain)\s+(?:white\s+)?background\b", pos):
         pos = re.sub(r"(?i)(?:,\s*)?\b(?:clean|plain)\s+(?:white\s+)?background\b", "", pos)
         pos = re.sub(r"\s*,\s*(?=,)", "", pos).strip().strip(",").strip()
@@ -477,7 +477,9 @@ def expand_blocks(positive, negative):
     if pos and "masterpiece" not in pos.lower() and "best quality" not in pos.lower() and not any((b.token or "") == "@STYLE_LINE" for b in positive if b.enabled):
         pos = "masterpiece, best quality, highres, " + pos
     if has_scene and pos and "detailed background" not in pos.lower():
-        pos = pos + ", detailed background, atmospheric depth, unified environmental lighting and shadows"
+        bokeh_req = bool(pos_toks_upper & {"@BG_BOKEH", "@BG_CINEMA_BOKEH", "@ATMO_BOKEH", "@CAM_TELE", "@CAM_FOCAL_85MM", "@CAM_FOCAL_135MM"})
+        tail = "atmospheric depth, unified environmental lighting and shadows, soft depth-of-field background blur" if bokeh_req else "detailed background, atmospheric depth, unified environmental lighting and shadows"
+        pos = pos + ", " + tail
     if strip_raw and strip_keys:
         for k, (_words, add) in getattr(pt, "STRIP_RULES", {}).items():
             if k in strips and add and add not in pos:

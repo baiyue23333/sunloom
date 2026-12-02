@@ -334,7 +334,7 @@ def run_regress():
         if "nodes" not in wf or not wf.get("nodes"):
             dup.append(name)
     add("工作流 JSON 结构完整", not dup, ", ".join(dup) or "OK", "缺 sampler/nodes 字段")
-    add("两套服装存在", all(k in (ch.get("garments") or {}) for k in ("slip", "casual_knit")),
+    add("两套服装存在", all(k in (ch.get("garments") or {}) for k in ("slip", "initial")),
         ", ".join((ch.get("garments") or {}).keys()), "补 character.json")
     return {"ok": all(c["ok"] for c in checks), "checks": checks}
 

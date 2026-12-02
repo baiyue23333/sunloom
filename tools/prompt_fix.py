@@ -132,6 +132,8 @@ def audit(blocks, negatives=None):
         _FULL_POSES = ("_SIT", "_CROUCH", "_KNEEL", "_LIE")
         for t in [t for t in toks if _POSE.match(t) and any(s in t for s in _FULL_POSES)]:
             add(t, "positive", "warn", "半身/特写镜头与全身坐卧姿态冲突，容易画成悬浮头像+全身", "remove")
+    if "@POSE_M_LEAN_RAILING" in toks and "@GAZE_OVER_SHOULDER" in toks and any(c in ("@CAM_DUTCH_CLOSE", "@CAM_CLOSEUP") for c in cam):
+        add("@GAZE_OVER_SHOULDER", "positive", "warn", "近景回眸与双手搭栏前倾同框易扭曲手臂与手腕，建议改自然侧视或站姿", "remove")
 
     # 画风 + 场景
     if any(_STYLE.match(t) for t in toks) and scenes:

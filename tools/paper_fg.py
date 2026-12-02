@@ -18,7 +18,7 @@ def build(run, plan, out, env_artist, seed, light, scene_w, neg, cut):
             img = run({"prompt": f["prompt"] + ", (close-up foreground element:1.2), "
                                         "(detailed:1.05), (cinematic lighting:1.05)",
                        "negative": "person, 1girl, 1boy, character, face, " + neg,
-                       "width": 1024, "height": 1024, "steps": 28, "cfg": 5.4,
+                       "width": 768, "height": 768, "steps": 24, "cfg": 5.4,
                        "seed": seed + 31 + i, "prefix": "PAPER_FG", "mode": "t2i",
                        "save_to": "paper",
                        "loras": [{"name": env_artist, "weight": scene_w["fg"]}]}, "fg%d" % i)

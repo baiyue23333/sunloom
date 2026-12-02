@@ -46,24 +46,40 @@ def scan():
 
 def staged():
     """只查 git 暂存的新增/修改文件；代码超标返回 1，文档只告警。"""
+    # 本项目是仓库的子目录，而 git 即使 cwd 在子目录也按仓库根输出路径；
+    # 直接拼 ROOT 会变成 workflow/sunloom/workflow/sunloom/...，读不到文件就静默跳过全部改动。
     try:
+        top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=ROOT,
+                             capture_output=True, text=True, check=True).stdout.strip()
         out = subprocess.run(["git", "diff", "--cached", "--name-only", "--diff-filter=ACM"],
                              cwd=ROOT, capture_output=True, text=True, check=True).stdout
     except (OSError, subprocess.CalledProcessError) as e:
         print("check_sizes: 读取暂存区失败:", e)
         return 1
+    if not top:
+        print("check_sizes: 取不到 git 仓库根目录")
+        return 1
     code, docs = [], []
     for rel in [x.strip() for x in out.splitlines() if x.strip()]:
         rel = rel.replace("\\", "/")
+        abs_p = None
+        for cand in (os.path.join(top, rel), os.path.join(ROOT, rel)):
+            if os.path.isfile(cand):
+                abs_p = cand
+                break
+        if abs_p is None:
+            continue
+        rel = os.path.relpath(abs_p, ROOT).replace("\\", "/")
+        if rel.startswith("../"):
+            continue  # 仓库里别的项目，不归本项目管
         parts = rel.split("/")
         if any(d in SKIP_DIRS for d in parts[:-1]) or os.path.basename(rel) in SKIP_FILES:
             continue
         ext = os.path.splitext(rel)[1].lower()
         if ext not in CODE_EXTS and ext not in DOC_EXTS:
             continue
-        p = os.path.join(ROOT, rel)
         try:
-            size = os.path.getsize(p)
+            size = os.path.getsize(abs_p)
         except OSError:
             continue
         if size <= LIMIT:

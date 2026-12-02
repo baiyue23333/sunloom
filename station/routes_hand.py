@@ -177,7 +177,8 @@ def _hand_boxes_from_pose(path, img_path=""):
         out = []
         for b in boxes:
             item = {"x": int(b["x"]), "y": int(b["y"]), "w": int(b["w"]), "h": int(b["h"]),
-                    "hand": b.get("hand", ""), "score": round(float(b.get("score") or 0), 3), "source": "pose"}
+                    "hand": b.get("hand", ""), "score": round(float(b.get("score") or 0), 3),
+                    "points": int(b.get("points") or 0), "source": "pose"}
             if b.get("polygon"):
                 item["polygon"] = b["polygon"]
             out.append(item)
@@ -367,9 +368,9 @@ def run_precise_handfix(req, jid, jobs_dict, job_log_fn, job_save_fn, add_recipe
             shutil.copy2(req.image, tmp_src)
             patched, meta = _hp.repaint(
                 tmp_src, box, prompt, negative,
-                denoise=float(req.denoise), scale=3.5, pad=0.50,
+                denoise=float(req.denoise), scale=4.0, pad=0.52,
                 steps=int(req.steps), cfg=float(req.cfg),
-                seed=seed, loras=use_loras, tag="handfix", max_side=768,
+                seed=seed, loras=use_loras, tag="handfix", max_side=896,
                 shape=("rect" if box.get("polygon") else "ellipse"), model=use_model,
                 parent_job_id=jid, on_prompt=lambda pid: bind_prompt(jid, pid), check_cancel=check_cancel,
             )

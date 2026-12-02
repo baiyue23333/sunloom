@@ -66,7 +66,7 @@ def run(prompt, negative, prefix, loras, seed, w, h, mode="t2i", ref="", mask=""
             if not imgs:
                 raise RuntimeError("生成失败: " + str(j.get("result", {}).get("error")))
             return imgs[0]
-        time.sleep(2)
+        time.sleep(0.8 if (time.time() - t0) < 8.0 else 1.5)
     raise TimeoutError("出图超时")
 
 
@@ -158,6 +158,8 @@ def main():
                                        "(plain solid light gray background:1.2), (soft neutral studio light:1.15)")
     light = LIGHT_PROMPT[args.light]
 
+    import mem_plan
+    mem_plan.preclean_if_low(4500, "classic_preclean")
     print("[1/6] 背景段…", flush=True)
     ex = expand([{"token": "", "text": scene_prompt, "weight": 1, "enabled": True}],
                 [{"token": "", "text": "(people:1.3), (person:1.3)", "weight": 1, "enabled": True}])
@@ -176,10 +178,12 @@ def main():
     ch_img = Image.open(ch_path).convert("RGB")
 
     print("[3/6] 抠图…", flush=True)
-    alpha = try_rembg(ch_img)
-    if alpha is None:
-        alpha = key_bg(ch_img)
-        print("   rembg 不可用，使用色键", flush=True)
+    import cutout
+    try:
+        m = cutout.make_matte(ch_path, backend="birefnet", crop=False)
+        alpha = (Image.open(m) if isinstance(m, str) else m).convert("RGBA")
+    except Exception:
+        alpha = try_rembg(ch_img) or key_bg(ch_img)
     cover = float((np.asarray(alpha)[:, :, 3] > 40).mean())
     print("   覆盖率 %.2f" % cover, flush=True)
     alpha.save(os.path.join(out_dir, "char.png"))
@@ -221,11 +225,15 @@ def main():
                                           "(contact shadow under her feet:1.25), (matching colors:1.15)",
                    "weight": 1, "enabled": True}],
                  [{"token": "", "text": "(letterbox:1.2), (two people:1.3)", "weight": 1, "enabled": True}])
-    fused = run(ex3["positive"], ex3["negative"], "COOP_fuse", [], args.seed, bg.width, bg.height,
-                mode="inpaint", ref=pre, mask=mask_name, denoise=args.fuse, steps=24, cfg=4.8)
-    fin = run("(unified color grading:1.1), (subtle film grain:1.05)", "(text:1.2)", "COOP_grade", [],
-              args.seed, bg.width, bg.height, mode="i2i", ref=fused, denoise=0.08, steps=20, cfg=4.2)
-    Image.open(fin).convert("RGB").save(os.path.join(out_dir, "comp.png"))
+    try:
+        fused = run(ex3["positive"], ex3["negative"], "COOP_fuse", [], args.seed, bg.width, bg.height,
+                    mode="inpaint", ref=pre, mask=mask_name, denoise=args.fuse, steps=24, cfg=4.8)
+    finally:
+        try:
+            os.remove(os.path.join(CI, mask_name))
+        except OSError:
+            pass
+    Image.open(fused).convert("RGB").save(os.path.join(out_dir, "comp.png"))
 
     contract = {
         "mode": "coop", "created": stamp, "scene": args.scene, "scene_prompt": scene_prompt,

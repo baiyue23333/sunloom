@@ -41,6 +41,7 @@ ENV_EXCLUDE = os.path.join(REF, "env_exclude.json")
 LORA_ROLES = os.path.join(REF, "lora_roles.json")
 CHAR_INDEX = os.path.join(REF, "artist_index_char.json")
 ENV_INDEX = os.path.join(REF, "artist_index_env.json")
+SCENE_KNOWLEDGE = os.path.join(REF, "scene_knowledge.json")
 REF_INDEX = os.path.join(ROOT, "产出作品", "画师参考", "_index.json")
 
 
@@ -235,6 +236,7 @@ def bootstrap():
         "lora_meta": _lora_base_map(),
         "sd15_models": [],
         "lora_roles": _load_json(LORA_ROLES, {}),
+        "scene_knowledge": _load_json(SCENE_KNOWLEDGE, {}),
         "env_exclude": (_load_json(ENV_EXCLUDE, {}) or {}).get("names", []),
         "models": list_models(),
         "defaults": {

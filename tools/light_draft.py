@@ -83,7 +83,7 @@ def _tile_weight(w, h, x0, y0, x1, y1, W, H, pad=180):
     return (wy[:, None] * wx[None, :])[..., None]
 
 
-def tiled_scene_refine(plate_path, steps_dir, scene_prompt, neg_scene, scene_loras, mask_keep, seed_base, run_job, cfg=5.5, model="", steps=22, denoise=0.42):
+def tiled_scene_refine(plate_path, steps_dir, scene_prompt, neg_scene, scene_loras, mask_keep, seed_base, run_job, cfg=5.5, model="", steps=16, denoise=0.35):
     """M1 双底片激进精绘：2×2 重叠切片（每片 ≤1024×720 防 OOM）单挂环境 LoRA 补足道具笔触，再保留原人物遮罩区域。"""
     im = Image.open(plate_path).convert("RGB")
     W, H = im.size
@@ -136,14 +136,16 @@ def prepare_lm_body(c, cur, steps_dir, detail_loras, char_loras, mf, mp, run_job
             cur = tiled_scene_refine(cur, steps_dir, c["scene"], c["neg_scene"], sloras, mask, c["seed"] + 100, run_job, cfg=c["cfg"], model=c["model"])
         use_loras = detail_loras or char_loras
     btxt = dedup_join(c["char"], "intricate clothing folds, delicate hair strands, clean shoes, sharp anime lineart" if is_m1 else "crisp detailed clothing folds, clean shoes")
-    return cur, mask, btxt, (0.64 if is_m1 else 0.54), use_loras
+    return cur, mask, btxt, (0.50 if is_m1 else 0.54), use_loras
 
 
 def run_ab_stage(c, is_b, steps_dir, plate_prompt, plate_neg, plate_loras, char_loras, detail_loras, char_neg, suffixes, mf, mp, run_job, dedup_join, repaint_body_fn):
     """执行 A 混绘(含 SDPose 门禁防畸形/禁盲画) / 旧 B 双画的 Stage 1-2，返回 (cur, pose2)。"""
     import shutil
+    import mem_plan
     import reproj_parts as parts
     import reproj_provenance as rp
+    mem_plan.preclean_if_low(4500, "01_plate_preclean", mp=mp)
     mp.schedule("anima", note="01_plate")
     plate_steps = min(50, max(12, int(c.get("env_steps") or c["steps"])))
     char_steps = min(50, max(12, int(c.get("char_steps") or c["steps"])))
@@ -197,10 +199,27 @@ def run_ab_stage(c, is_b, steps_dir, plate_prompt, plate_neg, plate_loras, char_
         return cur, None
 
     if is_b:
+        raw1 = parts.detect_safe(cur)
+        mask_chk, m_strat, _ = parts.build_body_mask(cur, raw1.get("json"), c["width"], c["height"], c["x"], c["ground_y"], c["ratio"])
+        if m_strat not in ("birefnet+sdpose", "sdpose"):
+            print("[gate] B 出板未检出完整骨架(%s)，换种自动重抽一次" % m_strat, flush=True)
+            used_seed = c["seed"] + 77
+            p1_r = _run_plate(used_seed)
+            cur_r = os.path.join(steps_dir, "01_plate_retry.png")
+            shutil.copy2(p1_r, cur_r)
+            raw_r = parts.detect_safe(cur_r)
+            _, strat_r, _ = parts.build_body_mask(cur_r, raw_r.get("json"), c["width"], c["height"], c["x"], c["ground_y"], c["ratio"])
+            if strat_r in ("birefnet+sdpose", "sdpose") or (m_strat == "geometric_fallback" and strat_r != "geometric_fallback"):
+                shutil.copy2(cur_r, cur)
+                p1, raw1, m_strat = p1_r, raw_r, strat_r
         rp.record_step(mf, "01_plate", status="ok", prompt=plate_prompt, negative=plate_neg,
                        steps=plate_steps, cfg=c["cfg"], seed=used_seed, loras=plate_loras,
                        size=[c["width"], c["height"]], output=cur, sub_output=p1)
         mp.trim_py("01_plate_done")
+        if m_strat == "geometric_fallback":
+            print("[gate] B 重抽仍无有效骨架，跳过盲画并保留原板", flush=True)
+            rp.record_step(mf, "02_body", status="skipped", note="no_sdpose_guard")
+            return cur, raw1.get("json")
         print("[2/3] 人物高分重绘 steps=%d loras=%d pipeline=%s" % (char_steps, len(char_loras), c["pipeline"]), flush=True)
         cur, mask, body_txt, dn_ov, use_loras = prepare_lm_body(c, cur, steps_dir, detail_loras, char_loras, mf, mp, run_job, dedup_join, True)
     else:
@@ -226,6 +245,10 @@ def run_ab_stage(c, is_b, steps_dir, plate_prompt, plate_neg, plate_loras, char_
             print("[gate] 重抽仍无有效骨架，禁用 geometric_fallback 盲画并保留原板", flush=True)
             rp.record_step(mf, "02_body", status="skipped", note="no_sdpose_guard")
             return cur, raw1.get("json")
+        up_mode = str(c.get("upscale_mode") or "auto").lower()
+        up_scale = 2.0 if (up_mode in ("2x", "2.0x") or (up_mode == "auto" and m_cov < 1.5)) else 1.5
+        up_max = 3072 if up_scale > 1.6 else 2560
+        cur, _, _ = parts.upscale_plate_safe(cur, steps_dir, scale=up_scale, max_side=up_max)
         print("[2/3] 人物高分重绘 steps=%d mask=%s" % (char_steps, m_strat), flush=True)
         body_txt, dn_ov, use_loras = c["char"], 0.0, char_loras
 
