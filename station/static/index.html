@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" sizes="256x256" href="/icon_256.png?v=3">
   <link rel="apple-touch-icon" href="/icon_256.png?v=3">
 <title>SUNLOOM · 织日</title>
-<link rel="stylesheet" href="/style.css?v=164">
+<link rel="stylesheet" href="/style.css?v=166">
   <link rel="stylesheet" href="/pick.css?v=2">
   <link rel="stylesheet" href="/toolbar.css?v=5">
   <link rel="stylesheet" href="/garment.css?v=2">
@@ -135,7 +135,8 @@
             </div>
           </div>
           <span class="hint" id="coop-plan-inline">环境 → 人物 → 出图</span>
-          <button type="button" class="ghost" id="coop-hint-btn" style="margin-left:auto;padding:3px 9px;font-size:12px" title="识别场景与动作提示词，给出分层建议">识别场景</button>
+          <button type="button" class="ghost" id="coop-clear-all" style="margin-left:auto;padding:3px 9px;font-size:12px" title="一键清空重映工作台全部泳道（可撤销）">一键清空</button>
+          <button type="button" class="ghost" id="coop-hint-btn" style="padding:3px 9px;font-size:12px" title="识别场景与动作提示词，给出分层建议">识别场景</button>
         </div>
         <div id="coop-hint-bar" class="hint" hidden style="padding:4px 12px 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <span id="coop-hint-msg"></span>
@@ -359,7 +360,7 @@
       </div>
       
             <div class="card guide-entry">
-        <div class="card-head"><h3>工作流向导</h3><span class="hint">不知道从哪块开始？跟着走 9 步</span></div>
+        <div class="card-head"><h3>工作流向导</h3><span class="hint">适配重映与单图 · 选积木与三槽 LoRA</span></div>
         <button class="primary wide" id="open-guide">打开向导 →</button>
       </div>
 <div class="card guide-entry">
@@ -1227,7 +1228,7 @@ window.addEventListener('error', function (e) {
 </script>
 <script src="/js/util.js?v=2"></script>
 <script src="/js/coop_launch.js?v=1"></script>
-  <script src="/js/lora.js?v=51"></script>
+  <script src="/js/lora.js?v=52"></script>
   <script src="/js/transparency.js?v=2"></script>
   <script src="/js/rand_framing.js?v=8"></script>
   <script src="/js/rand_scenes.js?v=8"></script>
@@ -1241,7 +1242,7 @@ window.addEventListener('error', function (e) {
   <script src="/js/pose3d_ik.js?v=1"></script>
   <script src="/js/pose3d.js?v=5"></script>
   <script src="/js/pose2d.js?v=5"></script>
-<script src="/app.js?v=467"></script>
+<script src="/app.js?v=470"></script>
 <div id="cmdbar" class="cmdbar"><div class="cmd-box">
   <input id="cmd-input" placeholder="输入积木名 / 分类 / 关键词，回车加入正向   (Ctrl/⌘ + K)">
   <div id="cmd-list" class="cmd-list"></div>

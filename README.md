@@ -6,6 +6,8 @@
 
 仓库地址：https://github.com/baiyue23333/sunloom
 
+> **版本状态：v3.0.0（2026-12-03，最终版）** —— 功能已冻结，后续仅做维护性修复与模型适配。
+
 ---
 
 ## 一、工作站概述
@@ -17,10 +19,13 @@
 | 核心能力 | 说明 |
 | --- | --- |
 | **Anima 专属工作流编译** | 使用 `UNETLoader` + `CLIPLoader (qwen_3_06b_base, type=stable_diffusion)` + `VAELoader (qwen_image_vae)` + 动态 `LoraLoaderModelOnly` 链自动拼装提交 ComfyUI（传统架构 / Qwen-2.1 主线推理已下线） |
-| **`@宏` 积木与服装派生** | 内置 `670` 条结构化 `@宏` 英文自然语言积木，支持按性别（女 `f` / 男 `m` / 中性）过滤、旧别名自动映射、`@STRIP_*` 脱除词两阶段剥离与权重包装 |
+| **`@宏` 积木与服装派生** | 内置 `933` 条结构化 `@宏` 英文自然语言积木，支持按性别（女 `f` / 男 `m` / 中性）过滤、旧别名自动映射、`@STRIP_*` 脱除词两阶段剥离与权重包装 |
 | **双出图模式** | **常规直出模式**（全图一次 T2I，`denoise=1.0`，画师自由度最高）与 **合作（重映）模式**（三页签独立工作台：`环境 → 人物 → 出图`） |
-| **重映三段式高精管线** | `01 出板` → `02 SDPose/BiRefNet 身体蒙版裁切放大重绘 + 低频色温融合` → `03 脸部椭圆精修 / 手部凸包精修 + 写实脚底阴影`，全程写入 `manifest.json` 与 PNG 元数据 |
+| **重映三段式高精管线** | `01 出板` → `02 SDPose/BiRefNet 身体蒙版裁切放大重绘 + 低频色温融合` → `03 脸部椭圆精修 / 手部精修 + 写实脚底阴影`，全程写入 `manifest.json` 与 PNG 元数据 |
 | **光影引导流水线（A/L/M1/B）** | 新增程序化光影底图 `tools/light_draft.py`：A 成熟混绘；L 光影构图（快速一体）；M1 光影双底片（2×2 背景切片 + 纯人物植入）；B 双画原型（纯空景 + 独立植入），出图页可切换 |
+| **B 线镜头优先（`b_lens`，默认）** | 机位 / 构图 / 虚化词在母板阶段提位提权，`02_body` 保留镜头语义并做景深保护；无镜头积木时 `ratio_mode=auto`，交给模型自然构图 |
+| **遮罩精修与持物分割** | `tools/mask_refine.py`：持物手 ROI + Canny 边缘 + DA3 深度引导 GrabCut，把雨伞 / 剑 / 杖 / 乐器并入人体遮罩；背手外凸指尖剥除并轻量补全，带面积 / 边界熔断回退 |
+| **2D / 3D 姿态编辑器** | `pose2d / pose3d / pose_fit + routes_pose`：SDPose 关键点驱动，可摆姿后直接进入重映流水线 |
 | **纯规则审校与引导** | 已移除本地 LLM 依赖，改用快速确定性规则完成积木冲突检测（`ir.py`）、一键修正（`prompt_fix.py`）与光线/色温引导（`light_guide.py`） |
 | **显存 / 内存分级调度** | 内置 `aggressive` / `balanced` / `performance` 三档显存策略：同底模热命中保留、跨模型族（`anima` ↔ `sdpose` / `birefnet`）切换显式释放、CUDA OOM 自动清模重试一次 |
 | **11 个功能页签** | 拼装、工作流向导、词库、服装、画廊、配方、打标、训练、复现、引擎、维护 |
@@ -40,12 +45,12 @@ sunloom/
 │  └─ store.py                   # SQLite WAL 存储层（recipes / cards / templates / jobs_history / coop_runs）
 ├─ station/
 │  ├─ server.py                  # FastAPI 应用装配与路由挂载入口（port 8770）
-│  ├─ routes_*.py                # 拆分的 API 路由（jobs / coop / cards / library / gallery / hand / mem / maint / promptlib）
-│  ├─ svc_*.py                   # 业务服务层（svc_state / svc_jobs / svc_coop / svc_recipes / svc_mem / svc_obs）
+│  ├─ routes_*.py                # 拆分的 API 路由（jobs / coop / cards / library / gallery / hand / pose / mem / maint / promptlib）
+│  ├─ svc_*.py                   # 业务服务层（svc_state / svc_jobs / svc_batch / svc_tasks / svc_paths / svc_validation / svc_coop / svc_recipes / svc_mem / svc_obs）
 │  ├─ graph.py / comfy.py        # ComfyUI JSON 图编译、KSampler 与 LoRA 链注入、WebSocket/HTTP 客户端
 │  ├─ ir.py / promptlib.py       # 纯规则提示板校验器、词库读写
 │  ├─ workflows/                 # Anima 基准模板：anima_t2i.json / anima_i2i.json / anima_inpaint.json / sdpose_probe.json
-│  └─ static/                    # 前端 SPA（index.html + app.js + js/lora.js + js/transparency.js + style.css）
+│  └─ static/                    # 前端 SPA（app.js + js/lora.js + js/coop_launch.js + js/coop_pipe.js + js/pose2d.js + js/rand_*.js + style.css）
 ├─ ref/
 │  ├─ prompts.py                 # 唯一的 @宏 加载、别名解析、@STRIP_* 剥离与性别判定实现
 │  ├─ prompt_lib.json            # 通用积木与备注词库（发布版应剥离个人角色卡专属词条）
@@ -55,6 +60,10 @@ sunloom/
 │  ├─ comfy_paths.py             # 通过 ComfyUI /system_stats 动态探测 input/output/models 路径
 │  ├─ coop_reproject.py          # 合作模式主线：重映工作台流水线执行器
 │  ├─ light_draft.py             # 程序化光影/明度底图（L/M1 流水线引导层）
+│  ├─ lens_policy.py / coop_lens_first.py # 镜头词五类调度与镜头优先 3 步执行流
+│  ├─ mask_refine.py             # 持物分割（GrabCut）与背手外凸剥除
+│  ├─ scale_probe.py / depth_occlude.py   # 头部朝向识别与前景景深保护
+│  ├─ pose2d.py / pose3d.py / pose_fit.py # 2D / 3D 姿态编辑器
 │  ├─ reproj_parts.py            # SDPose / BiRefNet 蒙版裁切、人脸与手部检测、脚底投影
 │  ├─ reproj_provenance.py       # 重映 manifest.json 与 PNG PngInfo 血缘元数据嵌入
 │  ├─ hand_precise.py / fusion.py# 局部精修、颜色低频融合
@@ -65,7 +74,7 @@ sunloom/
 │  ├─ fix_paths.py               # 迁移目录后重映射配方/数据库绝对路径
 │  └─ watchdog.py / ui_smoke.mjs # 站台进程看护与 Playwright UI 冒烟检查
 └─ tests/
-   └─ run_tests.py               # 全量回归入口（121 项测试：完整性/展开/校验/重映/显存/契约）
+   └─ run_tests.py               # 全量回归入口（完整性 / 展开 / 校验 / 重映 / 显存 / 契约）
 ```
 
 ### 2.2 核心数据流（一次生成是如何流转的）
@@ -83,9 +92,9 @@ sunloom/
         │      └─ graph.build() 编译 anima_t2i / i2i / inpaint + LoRA 链 → ComfyUI :8188
         │
         └─▶【合作重映模式】POST /api/coop (mode=reproject) → tools/coop_reproject.py
-               ├─ [1/3] 01_plate：真实尺寸 + 场景/人物提示混合出板
-               ├─ [2/3] 02_body ：SDPose/BiRefNet 抠出人体框，裁切放大重绘 + lowfreq_match 融色
-               └─ [3/3] 03_face / 04_hands / 05_shadow：椭圆修脸 + 凸包修手 + 脚底阴影
+               ├─ [1/3] 01_plate：镜头计划（lens_policy）提位提权 + 真实尺寸混合出板
+               ├─ [2/3] 02_body ：SDPose/BiRefNet 人体框 → mask_refine 持物并入 / 背手剥除 → 裁切放大重绘 + lowfreq_match 融色
+               └─ [3/3] 03_face / 04_hands / 05_shadow：朝向自适应修脸 + 手部精修 + 脚底阴影
         │
         ▼
 3. 显存调度与落盘溯源

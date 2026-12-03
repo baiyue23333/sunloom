@@ -2630,6 +2630,20 @@ function coopBind() {
       renderCoopLanes(); coopBind(); expandPreview();
     };
   });
+  const clrAll = $('#coop-clear-all');
+  if (clrAll && !clrAll.dataset.bound) {
+    clrAll.dataset.bound = '1';
+    clrAll.onclick = () => {
+      const c = coopEnsure();
+      const total = ['commonPos', 'commonNeg', 'envPos', 'chrPos', 'chrNeg'].reduce((n, k) => n + ((c[k] || []).length), 0);
+      if (typeof pushHistory === 'function') pushHistory();
+      S.pos = []; S.neg = [];
+      coopClearWorkbench();
+      const st = (typeof reprojState === 'function') ? reprojState() : null;
+      if (st) { st.garment = ''; st.view = ''; }
+      toast(total ? ('已一键清空重映工作台（' + total + ' 块，可撤销恢复）') : '重映工作台已经是空的');
+    };
+  }
 }
 
 function coopToGlobal() {
@@ -2659,8 +2673,18 @@ function coopSyncLoras(on) {
       (S.loras = S.loras || []).push({ name: envName, weight: ew, coop: 'env' });
     }
   } else {
-    S.loras = (S.loras || []).filter(l => l.coop !== 'env');
-    if (S._coopLoraBackup) { S.loras = S._coopLoraBackup; S._coopLoraBackup = null; }
+    const charVal = ($('#style-lora') || {}).value || '';
+    const dropEnv = (l) => {
+      if (!l || !l.name) return false;
+      if (l.coop === 'env') return false;
+      if (envName && l.name === envName && l.name !== charVal) return false;
+      if (typeof isEnvLora === 'function' && isEnvLora(l.name) && l.name !== charVal) return false;
+      return true;
+    };
+    const base = (S.loras && S.loras.length) ? S.loras : (S._coopLoraBackup || []);
+    S.loras = base.filter(dropEnv);
+    S._coopLoraBackup = null;
+    if (typeof persistParams === 'function') persistParams();
   }
   if (typeof renderLoras === 'function') renderLoras();
 }
@@ -3872,21 +3896,41 @@ function bindZoom(path) {
 
 /* ---------- 词库：组合推荐 ---------- */
 const COMBOS = [
-  { name: '弱 3D 人像', preset: 'soft3d', tokens: [] },
-  { name: '弱 3D · 场景版', preset: 'soft3d_scene', tokens: [] },
+  { name: '重映 · 书店午后（anime）', coop: true, pipeline: 'the_final', blend: 'anime',
+    desc: '@style_lora_b 1.0 + style_lora_a 0.65 + h2 · 书店咖啡馆 / 开衫 / 坐姿窗光',
+    envPat: /style_lora_b/i, envW: 1.0, charPat: /style_lora_a/i, charW: 0.65, idPat: /local_char_lora_h2/i, idW: 0.65,
+    tokens: ['@SET_BOOK_CAFE', '@TIME_AFTERNOON', '@LIGHT_WIN', '@COMP_SINGLE_FIGURE', '@ID_F', '@BODY_F', '@OUT_CARDIGAN_SET', '@POSE_F_SIT', '@MOOD_TENDER'] },
+  { name: '重映 · 车站大厅靠姿（anime）', coop: true, pipeline: 'the_final', blend: 'anime',
+    desc: '@style_lora_b 1.0 + style_lora_a 0.65 + h2 · 车站大厅 / 制服 / 靠姿',
+    envPat: /style_lora_b/i, envW: 1.0, charPat: /style_lora_a/i, charW: 0.65, idPat: /local_char_lora_h2/i, idW: 0.65,
+    tokens: ['@SET_STATION_HALL', '@TIME_AFTERNOON', '@LIGHT_WIN', '@COMP_SINGLE_FIGURE', '@ID_F', '@BODY_F', '@OUT_SCHOOL', '@POSE_F_LEAN', '@MOOD_CALM'] },
+  { name: '重映 · 屋顶花园赛璐璐（cel 热插拔）', coop: true, pipeline: 'the_final', blend: 'cel',
+    desc: '@style_lora_b 1.0 + artist_lora_c 0.85 + h2 · 清晨逆光 / 赛璐璐清透勾线',
+    envPat: /style_lora_b/i, envW: 1.0, charPat: /artist_lora_c/i, charW: 0.85, idPat: /local_char_lora_h2/i, idW: 0.65,
+    tokens: ['@SET_ROOFTOP_GARDEN', '@TIME_DAWN', '@LIGHT_BACK', '@COMP_SINGLE_FIGURE', '@ID_F', '@BODY_F', '@OUT_OVERALLS', '@POSE_F_SIT', '@MOOD_CALM'] },
+  { name: '重映 · 港口木栈道厚涂（painterly）', coop: true, pipeline: 'the_final', blend: 'painterly',
+    desc: '@style_lora_b 1.0 + style_lora_c 0.75 + h2 · 黄金时刻逆光厚涂融合',
+    envPat: /style_lora_b/i, envW: 1.0, charPat: /Lucent/i, charW: 0.75, idPat: /local_char_lora_h2/i, idW: 0.65,
+    tokens: ['@SET_HARBOR', '@LIGHT_GOLDEN', '@LIGHT_RIM', '@COMP_SINGLE_FIGURE', '@ID_F', '@BODY_F', '@OUT_SUNDRESS', '@POSE_F_STAND', '@MOOD_CALM'] },
+  { name: '重映 · 弱 3D 双槽统一（@silver 人物）', coop: true, pipeline: 'the_final', blend: 'painterly',
+    desc: '环境 @style_lora_b 1.0 + 人物 @style_lora_b 0.95 + h2 · 博物馆风衣行走',
+    envPat: /style_lora_b/i, envW: 1.0, charPat: /style_lora_b/i, charW: 0.95, idPat: /local_char_lora_h2/i, idW: 0.65,
+    tokens: ['@SET_MUSEUM', '@TIME_AFTERNOON', '@LIGHT_WIN', '@COMP_SINGLE_FIGURE', '@ID_F', '@BODY_F', '@OUT_TRENCH_OFFICE', '@POSE_F_WALK', '@MOOD_CALM'] },
+  { name: '重映 · 神社黄昏巫女（anime）', coop: true, pipeline: 'the_final', blend: 'anime',
+    desc: '@style_lora_b 1.0 + style_lora_a 0.65 + h2 · 神社鸟居 / 黄昏轮廓光',
+    envPat: /style_lora_b/i, envW: 1.0, charPat: /style_lora_a/i, charW: 0.65, idPat: /local_char_lora_h2/i, idW: 0.65,
+    tokens: ['@SET_SHRINE', '@TIME_DUSK', '@LIGHT_RIM', '@COMP_SINGLE_FIGURE', '@ID_F', '@BODY_F', '@OUT_MIKO', '@POSE_F_STAND', '@MOOD_TENDER'] },
+  { name: '弱 3D 人像（单图）', preset: 'soft3d', tokens: [] },
+  { name: '弱 3D · 场景版（单图）', preset: 'soft3d_scene', tokens: [] },
   { name: '场景大片（小人物）', preset: 'epic', tokens: [] },
   { name: '场景大片 · 俯拍', preset: 'epic_top', tokens: [] },
   { name: '电影感封面', tokens: ['@COMP_FRAMEINFRAME', '@BG_DARKFALL', '@LIGHT_RIM'] },
-  { name: '梦境', tokens: ['@STYLE_SURREAL', '@CAM_EXTREME_CU', '@ATMO_FIREFLIES'] },
-  { name: '海报', tokens: ['@FX_SPOTCOLOR', '@COMP_GRAPHIC', '@COMP_MINIMAL'] },
   { name: '冲击力', tokens: ['@CAM_LOW_THREEQ', '@COMP_EDGE_ANCHOR', '@LIGHT_SPLIT'] },
-  { name: '叙事', tokens: ['@FX_MULTIEXPO', '@FX_REFLECTION', '@SET_STATION'] },
-  { name: '微缩世界', tokens: ['@COMP_TILTSHIFT', '@CAM_HIGH', '@SET_MARKET'] },
-  { name: '夜景大片', tokens: ['@SET_ROOFTOP', '@BG_BOKEH', '@LIGHT_NEON', '@NEG_SKIN'] },
+  { name: '夜景大片', tokens: ['@SET_ROOFTOP_GARDEN', '@BG_BOKEH', '@LIGHT_NEON', '@NEG_SKIN'] },
   { name: '干净棚拍', tokens: ['@BG_CLEAN', '@LIGHT_STUDIO', '@COMP_MINIMAL'] },
   { name: '温泉夜', tokens: ['@SET_ONSEN', '@TIME_NIGHT', '@BG_DARKFALL', '@LIGHT_CANDLE'] },
   { name: '雨天情绪', tokens: ['@ATMO_RAIN', '@COMP_REFLECTION', '@BG_BOKEH'] },
-  { name: '夏日祭', tokens: ['@SET_MARKET', '@OUT_YUKATA', '@LIGHT_GOLDEN', '@BG_BOKEH'] },
+  { name: '夏日祭', tokens: ['@SET_SHRINE', '@OUT_YUKATA', '@LIGHT_GOLDEN', '@BG_BOKEH'] },
   { name: '居家慵懒', tokens: ['@SET_BEDROOM', '@OUT_PAJAMA', '@TIME_MORNING', '@HAIR_F_MESSY'] },
 ];
 
@@ -3990,18 +4034,84 @@ function applyEpicTopPreset() {
   if (typeof updateEta === 'function') updateEta();
   toast('已套用「场景大片·俯拍」：高处俯视、人物占 1/5、环境为主');
 }
+function applyCoopCombo(c) {
+  if (!c) return;
+  if (typeof pushHistory === 'function') pushHistory();
+  const tabBtn = document.querySelector('#tabs button[data-tab="build"]');
+  if (tabBtn) tabBtn.click();
+  if (!S.coopOn && typeof coopToggle === 'function') coopToggle();
+  const pipe = c.pipeline || 'the_final';
+  if (typeof window.CoopPipe === 'object' && typeof window.CoopPipe.set === 'function') window.CoopPipe.set(pipe);
+  else if ($('#coop-b-variant')) $('#coop-b-variant').value = pipe;
+
+  const setVal = (sel, v) => { const el = $(sel); if (el) el.value = v; };
+  setVal('#p-size', '1024x1536');
+  const cs = $('#custom-size'); if (cs) cs.hidden = true;
+  setVal('#p-steps', '26');
+  setVal('#coop-env-steps', '24');
+  setVal('#coop-char-steps', '30');
+  setVal('#p-cfg', '5');
+
+  const files = (S.loraFiles || []).filter(f => typeof loraBase !== 'function' || loraBase(f) === 'anima');
+  const findLora = (nameOrPat) => {
+    if (!nameOrPat) return '';
+    if (typeof nameOrPat === 'string') return files.find(f => f === nameOrPat) || files.find(f => f.toLowerCase().includes(nameOrPat.toLowerCase())) || '';
+    return files.find(f => nameOrPat.test(f)) || '';
+  };
+  const envFile = c.scene_lora || findLora(c.envPat);
+  const charFile = c.char_lora || findLora(c.charPat);
+  const idFile = findLora(c.idPat);
+  if (typeof coopFillLoras === 'function') coopFillLoras();
+  const envSel = document.querySelector('#coop-slora-row #coop-slora') || $('#coop-slora');
+  const charSel = $('#style-lora');
+  if (envSel) envSel.value = envFile;
+  if (charSel) charSel.value = charFile;
+  const ew = $('#coop-env-w'), cw = $('#coop-char-w');
+  if (ew && c.envW != null) { ew.value = Number(c.envW).toFixed(2); ew.dataset.manual = '1'; }
+  if (cw && c.charW != null) { cw.value = Number(c.charW).toFixed(2); cw.dataset.manual = '1'; }
+  if (Array.isArray(c.extra_loras)) {
+    S.loras = c.extra_loras.filter(l => l && l.name).map(l => ({ name: l.name, weight: Number(l.weight) || 0.65 }));
+  } else {
+    S.loras = idFile ? [{ name: idFile, weight: Number(c.idW != null ? c.idW : 0.65) }] : [];
+  }
+  if (typeof coopSyncLoras === 'function') coopSyncLoras(true);
+  if (typeof renderLoras === 'function') renderLoras();
+
+  const toks = (c.tokens || []).map(resolveToken).filter(t => S.tokens && S.tokens[t]);
+  const prevRouting = S._coopRouting;
+  S._coopRouting = false;
+  try {
+    S.pos = []; S.neg = [];
+    toks.forEach(t => {
+      const lane = tokenCat(t) === 'neg' ? 'negative' : 'positive';
+      addBlock(lane, t);
+    });
+  } finally {
+    S._coopRouting = prevRouting;
+  }
+  if (typeof coopSplit === 'function') coopSplit();
+  ensureDefaultNegs('coop');
+  renderCoopLanes(); coopBind(); expandPreview();
+  if (typeof persistParams === 'function') persistParams();
+  toast('已套用「' + c.name + '」· ' + coopPipeLabel(pipe) + ' · 三槽 LoRA 与泳道就绪');
+}
+
 function renderCombos() {
   const box = document.querySelector('#combo-list');
   if (!box) return;
   const list = allCombos();
   box.innerHTML = list.map((c, i) => {
-    const toks = c.tokens.filter(t => S.tokens[t]);
-    const desc = c.preset === 'soft3d' ? '@style_lora_b · 灰底柔光 · 28 步 / CFG 5.5'
+    const toks = (c.tokens || []).filter(t => S.tokens[t]);
+    const desc = c.desc ? esc(c.desc)
+      : c.preset === 'soft3d' ? '@style_lora_b · 灰底柔光 · 28 步 / CFG 5.5'
       : c.preset === 'soft3d_scene' ? '@style_lora_b 1.3 · 咖啡馆 + 开衫 + 窗光'
       : c.preset === 'epic' ? '无画师 LoRA · 1536×864 · 环境为主 · 小人物'
-      : c.preset === 'epic_top' ? '俯拍 · 人物 1/5 · 1536×864' : toks.map(t => t.replace('@', '')).join(' · ');
-    return '<div class="combo-item' + (c.user ? ' user' : '') + '" data-combo="' + i + '">' +
-      '<b>' + esc(c.name) + '</b><span>' + desc + '</span>' +
+      : c.preset === 'epic_top' ? '俯拍 · 人物 1/5 · 1536×864' : esc(toks.map(t => t.replace('@', '')).join(' · '));
+    const badge = c.coop
+      ? '<span class="rc-badge' + (c.blend === 'cel' ? ' lens' : '') + '">重映 · ' + esc(c.pipeline || 'the_final') + '</span>'
+      : (c.preset ? '<span class="rc-badge single">单图预设</span>' : '');
+    return '<div class="combo-item' + (c.user ? ' user' : '') + (c.coop ? ' coop' : '') + '" data-combo="' + i + '">' +
+      '<b>' + badge + esc(c.name) + '</b><span>' + desc + '</span>' +
       (c.user ? '<span class="combo-del" data-del-combo="' + i + '" title="删除">×</span>' : '') + '</div>';
   }).join('');
   box.querySelectorAll('[data-del-combo]').forEach(x => {
@@ -4019,17 +4129,21 @@ function renderCombos() {
   box.querySelectorAll('.combo-item').forEach(el => {
     el.onclick = () => {
       const c = allCombos()[+el.dataset.combo];
-      if (c && c.preset === 'soft3d') { applySoft3DPreset(); return; }
-      if (c && c.preset === 'soft3d_scene') { applySoft3DScenePreset(); return; }
-      if (c && c.preset === 'epic') { applyEpicPreset(); return; }
-      if (c && c.preset === 'epic_top') { applyEpicTopPreset(); return; }
-      const toks = c.tokens.filter(t => S.tokens[t]);
+      if (!c) return;
+      if (c.coop) { applyCoopCombo(c); return; }
+      if (c.preset === 'soft3d') { applySoft3DPreset(); return; }
+      if (c.preset === 'soft3d_scene') { applySoft3DScenePreset(); return; }
+      if (c.preset === 'epic') { applyEpicPreset(); return; }
+      if (c.preset === 'epic_top') { applyEpicTopPreset(); return; }
+      const toks = (c.tokens || []).filter(t => S.tokens[t]);
       let added = 0;
+      const existing = S.coopOn
+        ? ['commonPos', 'commonNeg', 'envPos', 'chrPos', 'chrNeg'].flatMap(k => (coopEnsure()[k] || []).map(b => b.token))
+        : (S.pos || []).concat(S.neg || []).map(b => b.token);
       toks.forEach(t => {
         const lane = tokenCat(t) === 'neg' ? 'negative' : 'positive';
-        const arr = lane === 'negative' ? S.neg : S.pos;
-        if (arr.some(b => b.token === t)) return;
-        addBlock(lane, t); added++;
+        if (existing.includes(t)) return;
+        addBlock(lane, t); existing.push(t); added++;
       });
       const b = document.querySelector('#tabs button[data-tab="build"]');
       if (b) b.click();
@@ -5747,16 +5861,72 @@ async function loadPresets() {
 
 
 /* ---------- 工作流向导 ---------- */
-function guideModeValue() {
+function guideModeInfo() {
   const m = S.guide && S.guide.picks && S.guide.picks.mode && S.guide.picks.mode[0];
-  if (m === '__mode__:coop') return 'coop';
-  if (m === '__mode__:direct') return 'direct';
-  return S.coopOn ? 'coop' : 'direct';
+  if (m === '__mode__:coop_final') return { mode: 'coop', pipeline: 'the_final', token: '__mode__:coop_final' };
+  if (m === '__mode__:coop_lens') return { mode: 'coop', pipeline: 'b_lens', token: '__mode__:coop_lens' };
+  if (m === '__mode__:coop') return { mode: 'coop', pipeline: 'the_final', token: '__mode__:coop_final' };
+  if (m === '__mode__:direct') return { mode: 'direct', pipeline: '', token: '__mode__:direct' };
+  return S.coopOn
+    ? { mode: 'coop', pipeline: (typeof coopPipelineNow === 'function' ? coopPipelineNow() : 'the_final') || 'the_final', token: '__mode__:coop_final' }
+    : { mode: 'direct', pipeline: '', token: '__mode__:direct' };
+}
+
+function guideModeValue() {
+  return guideModeInfo().mode;
+}
+
+function guideEnsureLora() {
+  if (!S.guide) S.guide = { step: 0, picks: {} };
+  if (!S.guide.lora) {
+    const files = (S.loraFiles || []).filter(f => typeof loraBase !== 'function' || loraBase(f) === 'anima');
+    const defEnv = files.find(f => /style_lora_b/i.test(f)) || files.find(f => typeof isEnvLora === 'function' && isEnvLora(f)) || '';
+    const defChar = files.find(f => /style_lora_a/i.test(f)) || files.find(f => typeof isCharArtistLora === 'function' && isCharArtistLora(f)) || '';
+    S.guide.lora = {
+      env: defEnv,
+      envW: defEnv ? (typeof coopLoraDefaultWeight === 'function' ? coopLoraDefaultWeight(defEnv, 'env') : 1.0) : 1.0,
+      char: defChar,
+      charW: defChar ? (typeof coopLoraDefaultWeight === 'function' ? coopLoraDefaultWeight(defChar, 'char') : 0.65) : 0.65,
+      extras: []
+    };
+  }
+  return S.guide.lora;
+}
+
+function guideSyncCardExtras(cardName) {
+  const gl = guideEnsureLora();
+  const card = (S.cards || []).find(c => c.name === cardName);
+  gl.extras = (gl.extras || []).filter(x => !(x && x.fromCard));
+  if (card && Array.isArray(card.loras)) {
+    card.loras.forEach(l => {
+      if (!l || !l.name) return;
+      if (!gl.extras.some(x => x.name === l.name)) {
+        gl.extras.push({ name: l.name, weight: Number(l.weight) || 0.65, fromCard: true });
+      }
+    });
+  }
+}
+
+function guideLoraSummaryTags() {
+  const gl = guideEnsureLora();
+  const isCoop = guideModeValue() === 'coop';
+  const tags = [];
+  if (isCoop && gl.env) tags.push('环境 · ' + shortLoraName(gl.env) + ' ×' + Number(gl.envW || 0).toFixed(2));
+  if (gl.char) {
+    const st = typeof charBlendStyleOf === 'function' ? charBlendStyleOf(gl.char) : '';
+    tags.push('人物 · ' + shortLoraName(gl.char) + ' ×' + Number(gl.charW || 0).toFixed(2) + (isCoop && st ? (' [' + st + ']') : ''));
+  }
+  (gl.extras || []).forEach(x => {
+    if (x && x.name) tags.push('附加 · ' + shortLoraName(x.name) + ' ×' + Number(x.weight || 0).toFixed(2));
+  });
+  return tags;
 }
 
 function _guideMeta(t, stKey) {
+  if (t === '__mode__:coop_final') return { label: '合作重映 · 终极版（推荐）', note: 'the_final：纯环境出板 + 热插拔人物画师 + 2D锁骨定脸型' };
+  if (t === '__mode__:coop_lens') return { label: '合作重映 · 镜头优先', note: 'b_lens：镜头优先一体出板 + 朝向锁脸（经典稳态）' };
   if (t === '__mode__:direct') return { label: '常规直出（单图）', note: 'Anima 单图 T2I · 自由度最高，推荐 1024×1536' };
-  if (t === '__mode__:coop') return { label: '合作重映（场景+人物）', note: '出板→人物重绘→修脸修手 · 默认环境 66% / 人物 34%' };
+  if (t === '__mode__:coop') return { label: '合作重映（场景+人物）', note: '出板→人物重绘→修脸修手' };
   if (t === '__free__') return { label: '不锁角色（自由发挥）', note: '只留基础 1girl/1boy，完全交给画师 LoRA 发挥' };
   if (t.startsWith('__card__:')) {
     const cn = t.slice(9);
@@ -5767,16 +5937,6 @@ function _guideMeta(t, stKey) {
     const r = t.slice(10);
     const map = { '0.20': '环境 80% / 人物 20%（大景远人）', '0.25': '环境 75% / 人物 25%（风景带人）', '0.34': '环境 66% / 人物 34%（默认 1/3 全身）', '0.45': '环境 55% / 人物 45%（人物中景）' };
     return { label: map[r] || ('占比 ' + r), note: '合作出板默认人物占画高 ' + r };
-  }
-  if (stKey === 'artist') {
-    if (t === '__none__') return { label: '不指定（纯底模）', note: '仅使用 Anima 原生画风' };
-    const env = typeof isEnvLora === 'function' && isEnvLora(t);
-    const cw = typeof coopLoraDefaultWeight === 'function' ? coopLoraDefaultWeight(t, env ? 'env' : 'artist') : (env ? 0.70 : 0.85);
-    const bw = typeof artistDefaultWeight === 'function' ? artistDefaultWeight(t, '') : 1.0;
-    return {
-      label: (typeof shortLoraName === 'function' ? shortLoraName(t) : t),
-      note: (env ? '环境 LoRA · 推荐 ' + cw.toFixed(2) : '人物画师 · 单图 ' + bw.toFixed(2) + ' / 合作 ' + cw.toFixed(2))
-    };
   }
   return { label: t, note: (S.notes || {})[t] || '' };
 }
@@ -5792,44 +5952,140 @@ function guideSteps() {
     : ['@SINGLE_F', '@ID_F_AYA', '@ID_F_RIN', '@ID_F_YUKI', '@ID_F_SORA', '@ID_F_HANA', '@ID_F']);
   const outfits = Object.keys(S.garments || {}).map(k => '@OUT_' + k.toUpperCase())
     .filter(t => !!(S.tokens && S.tokens[t]) && (typeof tokenVisible !== 'function' || tokenVisible(t)));
-  const sets = pick(['@SET_CAFE','@SET_BEDROOM','@SET_LIBRARY','@SET_ROOFTOP','@SET_BEACH','@SET_CLASSROOM',
-                     '@SET_KITCHEN','@SET_CITY_STREET','@SET_GREENHOUSE','@SET_ONSEN','@SET_SCHOOL_GATE','@SET_MUSEUM']);
-  const lights = pick(['@LIGHT_WIN','@LIGHT_GOLDEN','@LIGHT_NIGHT','@LIGHT_NEON','@LIGHT_RIM','@LIGHT_STUDIO',
+  const sets = pick(['@SET_BOOK_CAFE','@SET_STATION_HALL','@SET_ROOFTOP_GARDEN','@SET_HARBOR','@SET_SHRINE',
+                     '@SET_CAFETERIA','@SET_MUSEUM','@SET_CAFE','@SET_BEDROOM','@SET_LIBRARY',
+                     '@SET_CLASSROOM','@SET_KITCHEN','@SET_CITY_STREET','@SET_GREENHOUSE','@SET_ONSEN']);
+  const poses = pick(g === 'm'
+    ? ['@POSE_M_STAND','@POSE_M_SIT','@POSE_M_LEAN','@POSE_M_WALK','@POSE_M_LOOK_BACK']
+    : ['@POSE_F_SIT','@POSE_F_LEAN','@POSE_F_STAND','@POSE_F_WALK','@POSE_F_LOOK_BACK','@POSE_F_CROUCH']);
+  const lights = pick(['@LIGHT_WIN','@LIGHT_GOLDEN','@LIGHT_BACK','@LIGHT_RIM','@LIGHT_NIGHT','@LIGHT_NEON','@LIGHT_STUDIO',
                        '@TIME_MORNING','@TIME_AFTERNOON','@TIME_DUSK','@TIME_NIGHT','@TIME_DAWN']);
-  const moods = pick(['@MOOD_CALM','@MOOD_AMUSED','@MOOD_SHY','@MOOD_EXCITED','@MOOD_TENDER','@MOOD_FOCUSED',
+  const moods = pick(['@MOOD_CALM','@MOOD_TENDER','@MOOD_AMUSED','@MOOD_SHY','@MOOD_EXCITED','@MOOD_FOCUSED',
                       '@MOOD_SLEEPY','@MOOD_SURPRISED']);
   const gazes = pick(['@GAZE_CAMERA','@GAZE_ASIDE','@GAZE_DOWN','@GAZE_UP','@GAZE_FAR']);
-  const animaLoras = (S.loraFiles || []).filter(f => {
-    if (typeof loraBase === 'function' && loraBase(f) !== 'anima') return false;
-    if (/turbo|modare|skin_lora|style_lora_a/i.test(f)) return false;
-    const cat = typeof loraCat === 'function' ? loraCat(f) : '';
-    if (cat === '角色' || cat === '加速' || cat === '动作' || cat === '工具') return false;
-    return isCoop ? (cat === '画师' || cat === '厚涂' || cat === '背景' || (typeof isEnvLora === 'function' && isEnvLora(f))) : cat === '画师';
-  });
-  const comps = pick(['@COMP_CENTER','@COMP_THIRDS','@COMP_FRAME','@COMP_NEGATIVE','@COMP_DIAGONAL']);
+  const comps = pick(['@COMP_SINGLE_FIGURE','@COMP_CENTER','@COMP_THIRDS','@COMP_FRAME','@COMP_NEGATIVE','@COMP_DIAGONAL']);
   return [
-    { cats:[], key:'mode', title:'出图模式', sub:'先选走「常规单图直出」还是「合作重映三阶段」', multi:1,
-      items: ['__mode__:direct', '__mode__:coop'] },
-    { cats:['id'], key:'subject', title:'角色与身份', sub:'可选自由发挥、自有角色卡或公开预设（未选卡不会带出私有积木）', multi:2,
+    { cats:[], key:'mode', title:'出图模式', sub:'选择「合作重映（终极版 / 镜头优先）」或「常规单图直出」', multi:1,
+      items: ['__mode__:coop_final', '__mode__:coop_lens', '__mode__:direct'] },
+    { cats:['id'], key:'subject', title:'角色与身份', sub:'可选自由发挥、自有角色卡（自动同步身份 LoRA 与体型）或公开预设', multi:2,
       items: ['__free__'].concat(cards, idPub) },
-    { cats:['cam'], key:'cam', title:'机位', sub: isCoop ? '合作模式建议全身/中远景，保留足够环境空间' : '决定镜头景别与角度，先选一个', multi:1,
+    { cats:['cam'], key:'cam', title:'机位', sub: isCoop ? '合作模式可选全身/中远景，也可跳过交给自动构图' : '决定镜头景别与角度，先选一个', multi:1, skip: isCoop,
       items: pick(isCoop ? ['@CAM_FULL','@CAM_COWBOY','@CAM_THREEQ','@CAM_MEDIUM','@CAM_KNEE','@CAM_HIGH','@CAM_BUST']
                          : ['@CAM_BUST','@CAM_COWBOY','@CAM_MEDIUM','@CAM_CLOSEUP','@CAM_FULL','@CAM_THREEQ','@CAM_PROFILE','@CAM_HIGH','@CAM_TOP','@CAM_WORM']) },
     { cats:['set'], key:'set', title:'场景', sub: isCoop ? '合作重映会自动放进「① 环境」主场景槽' : '可选；不选场景则保留干净背景', multi:1, skip:true, items: sets },
     { cats:['light','time'], key:'light', title:'打光与时段', sub:'先定主光源，可再补 1 块时段氛围', multi:2, skip:true, items: lights },
     { cats:['outfit'], key:'outfit', title:'服装', sub:'按当前性别过滤，选 1 套即可（自动带出配套负向）', multi:1, skip:true, items: outfits },
+    { cats:['pose'], key:'pose', title:'姿态动作', sub: isCoop ? '选自然站/坐/靠/走姿，the_final 会用 2D 彩骨锁稳肢体拓扑' : '可选，决定人物动作', multi:1, skip:true, items: poses },
     { cats:['mood','gaze','hand'], key:'mood', title:'表情与视线', sub:'可选，最多两块', multi:2, skip:true, items: moods.concat(gazes) },
-    { cats:['comp'], key:'comp', title: isCoop ? '构图与占比' : '构图', sub: isCoop ? '可设环境/人物默认占比（默认环境 66% / 人物 34%）' : '可选；按需要选构图规则', multi:2, skip:true,
+    { cats:['comp'], key:'comp', title: isCoop ? '构图与占比' : '构图', sub: isCoop ? '可设环境/人物占比（默认自动按场景与机位决算）' : '可选；按需要选构图规则', multi:2, skip:true,
       items: isCoop ? ['__ratio__:0.20', '__ratio__:0.25', '__ratio__:0.34', '__ratio__:0.45'].concat(comps) : comps },
-    { cats:['artist'], key:'artist', title: isCoop ? '环境与画师 LoRA' : '画师 LoRA',
-      sub: isCoop ? '仅显示 Anima 底模 LoRA；可同时选 1 个环境 LoRA + 1 个画师（自动带推荐权重）' : '仅显示 Anima 底模画师 LoRA，自动带出实测推荐权重与触发词',
-      multi: isCoop ? 2 : 1, skip:true, items: ['__none__'].concat(animaLoras) },
+    { cats:['artist'], key:'artist', title: isCoop ? '三槽 LoRA（环境 / 人物 / 身份）' : '画师与身份 LoRA',
+      sub: isCoop ? '分别配置环境画师、人物画师（含 @silver / style_lora_a / 各风格热插拔）与身份/附加 LoRA 及权重'
+                  : '选择人物画师 LoRA（含 @silver / style_lora_a）与身份/附加 LoRA 及权重',
+      multi: 3, skip:true, items: [] },
     { cats:['neg'], key:'neg', title:'负向底线', sub:'建议保留默认底线', multi:7, fixed:true,
       items: pick((g === 'm'
         ? ['@NEG_BASE','@NEG_HANDS','@NEG_PLANT','@NEG_AI','@NEG_MALE_BODY']
         : ['@NEG_BASE','@NEG_HANDS','@NEG_PLANT','@NEG_AI']
       ).concat((isCoop || ((S.guide && S.guide.picks && S.guide.picks.set) || []).length) ? ['@NEG_NO_CLIP'] : [])) },
   ];
+}
+
+function renderGuideLoraStep(opts) {
+  const gl = guideEnsureLora();
+  const isCoop = guideModeValue() === 'coop';
+  const files = (S.loraFiles || []).filter(f => (typeof loraBase !== 'function' || loraBase(f) === 'anima') && !/skin_lora/i.test(f));
+  const envFiles = files.filter(f => typeof isEnvLora === 'function' && isEnvLora(f));
+  const charFiles = files.filter(f => typeof isCharArtistLora === 'function' ? isCharArtistLora(f) : (loraRole(f) === 'artist' || /style_lora_a|style_lora_b/i.test(f)));
+  const extraFiles = files.filter(f => {
+    const r = typeof loraRole === 'function' ? loraRole(f) : '';
+    return r === 'identity' || /(?:turbo|modare)/i.test(f);
+  });
+  const optHtml = (arr, cur, showBlend) => '<option value="">（无 / 纯底模）</option>' + arr.map(f => {
+    const note = typeof loraNote === 'function' ? loraNote(f) : '';
+    const bl = showBlend && typeof charBlendStyleOf === 'function' ? (' [' + charBlendStyleOf(f) + ']') : '';
+    return '<option value="' + esc(f) + '"' + (f === cur ? ' selected' : '') + '>' + esc(shortLoraName(f) + bl + (note ? ' · ' + note : '')) + '</option>';
+  }).join('');
+  const blendStyle = gl.char && typeof charBlendStyleOf === 'function' ? charBlendStyleOf(gl.char) : '';
+  const blendBadge = (isCoop && gl.char && blendStyle)
+    ? '<span class="rc-badge' + (blendStyle === 'cel' ? ' lens' : '') + '">自动融合档：' + esc(blendStyle) + '</span>' : '';
+  const envSlotHtml = isCoop ? (
+    '<div class="guide-lora-slot"><h4>① 环境画师 LoRA（01_plate 出板）<span class="hint">设为 0 即不挂环境 LoRA</span></h4>' +
+      '<div class="guide-lora-row">' +
+        '<select id="gl-env">' + optHtml(envFiles, gl.env, false) + '</select>' +
+        '<label class="hint">权重</label><input type="number" id="gl-env-w" min="0" max="1.6" step="0.05" value="' + Number(gl.envW == null ? 1.0 : gl.envW).toFixed(2) + '">' +
+      '</div></div>'
+  ) : '';
+  const charSlotHtml =
+    '<div class="guide-lora-slot"><h4>' + (isCoop ? '② 人物画师 LoRA（02_body / 03_face 热插拔）' : '① 人物画师 LoRA') + blendBadge + '</h4>' +
+      '<div class="guide-lora-row">' +
+        '<select id="gl-char">' + optHtml(charFiles, gl.char, isCoop) + '</select>' +
+        '<label class="hint">权重</label><input type="number" id="gl-char-w" min="0" max="1.5" step="0.05" value="' + Number(gl.charW == null ? 0.65 : gl.charW).toFixed(2) + '">' +
+      '</div></div>';
+  const extraCur = ((gl.extras || [])[0] && gl.extras[0].name) || '';
+  const extraListHtml = (gl.extras || []).length
+    ? '<div class="guide-lora-extras">' + (gl.extras || []).map((x, idx) =>
+        '<span class="guide-extra-item">' +
+          '<span>' + esc(shortLoraName(x.name)) + '</span>' +
+          '<input type="number" data-gl-exw="' + idx + '" min="0" max="1.5" step="0.05" value="' + Number(x.weight == null ? 0.65 : x.weight).toFixed(2) + '">' +
+          '<span class="guide-extra-del" data-gl-exdel="' + idx + '" title="移除">×</span>' +
+        '</span>'
+      ).join('') + '</div>'
+    : '';
+  const extraSlotHtml =
+    '<div class="guide-lora-slot"><h4>' + (isCoop ? '③ 身份 / 附加 LoRA（下拉选择，支持叠加）' : '② 身份 / 附加 LoRA（下拉选择，支持叠加）') + '</h4>' +
+      '<div class="guide-lora-row">' +
+        '<select id="gl-extra-sel">' + optHtml(extraFiles, extraCur, false) + '</select>' +
+        '<label class="hint">权重</label><input type="number" id="gl-extra-w" min="0" max="1.5" step="0.05" value="0.65">' +
+        '<button type="button" class="ghost tiny" id="gl-extra-add">＋ 添加</button>' +
+      '</div>' + extraListHtml + '</div>';
+
+  opts.innerHTML = '<div class="guide-lora-panel">' + envSlotHtml + charSlotHtml + extraSlotHtml + '</div>';
+  const envSel = $('#gl-env'), envW = $('#gl-env-w');
+  if (envSel) envSel.onchange = () => {
+    gl.env = envSel.value;
+    if (gl.env && typeof coopLoraDefaultWeight === 'function') gl.envW = coopLoraDefaultWeight(gl.env, 'env');
+    renderGuide();
+  };
+  if (envW) envW.onchange = () => { gl.envW = Math.max(0, Math.min(1.6, Number(envW.value) || 0)); renderGuide(); };
+  const charSel = $('#gl-char'), charW = $('#gl-char-w');
+  if (charSel) charSel.onchange = () => {
+    gl.char = charSel.value;
+    if (gl.char) gl.charW = isCoop && typeof coopLoraDefaultWeight === 'function' ? coopLoraDefaultWeight(gl.char, 'char') : (typeof artistDefaultWeight === 'function' ? artistDefaultWeight(gl.char, '') : 0.85);
+    renderGuide();
+  };
+  if (charW) charW.onchange = () => { gl.charW = Math.max(0, Math.min(1.5, Number(charW.value) || 0)); renderGuide(); };
+  const exSel = $('#gl-extra-sel'), exW = $('#gl-extra-w'), exAdd = $('#gl-extra-add');
+  const addExtra = (replaceFirst) => {
+    const nm = exSel ? exSel.value : '';
+    const wVal = Math.max(0, Math.min(1.5, Number(exW ? exW.value : 0.65) || 0.65));
+    if (!nm) {
+      if (replaceFirst && (gl.extras || []).length <= 1) { gl.extras = []; renderGuide(); }
+      return;
+    }
+    gl.extras = (gl.extras || []).filter(x => x && x.name);
+    const hit = gl.extras.find(x => x.name === nm);
+    if (hit) hit.weight = wVal;
+    else if (replaceFirst && gl.extras.length <= 1) gl.extras = [{ name: nm, weight: wVal }];
+    else gl.extras.push({ name: nm, weight: wVal });
+    renderGuide();
+  };
+  if (exSel) exSel.onchange = () => addExtra(true);
+  if (exAdd) exAdd.onclick = () => addExtra(false);
+  opts.querySelectorAll('[data-gl-exw]').forEach(inp => {
+    inp.onchange = () => {
+      const idx = Number(inp.dataset.glExw);
+      if (gl.extras && gl.extras[idx]) gl.extras[idx].weight = Math.max(0, Math.min(1.5, Number(inp.value) || 0));
+      renderGuide();
+    };
+  });
+  opts.querySelectorAll('[data-gl-exdel]').forEach(btn => {
+    btn.onclick = () => {
+      const idx = Number(btn.dataset.glExdel);
+      if (gl.extras) gl.extras.splice(idx, 1);
+      renderGuide();
+    };
+  });
 }
 
 function renderGuide() {
@@ -5845,7 +6101,7 @@ function renderGuide() {
   const stepsEl = document.querySelector('#guide-steps');
   if (stepsEl) {
     stepsEl.innerHTML = steps.map((s, i) => {
-      const n = (g.picks[s.key] || (s.key === 'neg' ? s.items : [])).length;
+      const n = s.key === 'artist' ? guideLoraSummaryTags().length : (g.picks[s.key] || (s.key === 'neg' ? s.items : [])).length;
       return '<li data-step="' + i + '" class="' + (i === g.step ? 'on' : '') + (i < g.step ? ' done' : '') + '">' +
         '<span class="idx">' + (i + 1) + '</span><span class="tt">' + s.title + '</span>' +
         (n ? '<span class="n">' + n + '</span>' : '') + '</li>';
@@ -5860,43 +6116,51 @@ function renderGuide() {
 
   const opts = document.querySelector('#guide-options');
   if (opts) {
-    opts.innerHTML = st.items.map(t => {
-      const on = chosen.includes(t) || (st.key === 'mode' && !chosen.length && t === ('__mode__:' + guideModeValue()));
-      const meta = _guideMeta(t, st.key);
-      const nt = meta.note ? meta.note.replace(/\s+/g, ' ').slice(0, 30) : '';
-      return '<button class="guide-chip' + (on ? ' on' : '') + '" data-token="' + esc(t) + '" title="' + esc(meta.note) + '">' +
-        '<span>' + esc(meta.label) + '</span>' + (nt ? '<span class="nt">' + esc(nt) + '</span>' : '') + '</button>';
-    }).join('') || '<span class="hint">这一步没有可选项</span>';
-    opts.querySelectorAll('.guide-chip').forEach(b => b.onclick = () => {
-      const t = b.dataset.token;
-      let arr = (g.picks[st.key] || (st.key === 'neg' ? st.items.slice() : [])).slice();
-      if (arr.includes(t)) arr = arr.filter(x => x !== t);
-      else {
-        if (st.key === 'subject' && (t === '__free__' || t.startsWith('__card__:'))) arr = [t];
-        else if (st.key === 'subject') arr = arr.filter(x => x !== '__free__' && !x.startsWith('__card__:')).slice(-(st.multi - 1)).concat([t]);
-        else if (st.key === 'comp' && t.startsWith('__ratio__:')) arr = arr.filter(x => !x.startsWith('__ratio__:')).slice(-(st.multi - 1)).concat([t]);
-        else if (st.key === 'artist' && t === '__none__') arr = ['__none__'];
-        else if (st.key === 'artist') {
-          arr = arr.filter(x => x !== '__none__');
-          if (st.multi === 1) arr = [t];
-          else {
-            const isE = typeof isEnvLora === 'function' && isEnvLora(t);
-            arr = arr.filter(x => (typeof isEnvLora === 'function' && isEnvLora(x)) !== isE).concat([t]);
+    if (st.key === 'artist') {
+      renderGuideLoraStep(opts);
+    } else {
+      const curModeTok = guideModeInfo().token;
+      opts.innerHTML = st.items.map(t => {
+        const on = chosen.includes(t) || (st.key === 'mode' && !chosen.length && t === curModeTok);
+        const meta = _guideMeta(t, st.key);
+        const nt = meta.note ? meta.note.replace(/\s+/g, ' ').slice(0, 32) : '';
+        return '<button class="guide-chip' + (on ? ' on' : '') + '" data-token="' + esc(t) + '" title="' + esc(meta.note) + '">' +
+          '<span>' + esc(meta.label) + '</span>' + (nt ? '<span class="nt">' + esc(nt) + '</span>' : '') + '</button>';
+      }).join('') || '<span class="hint">这一步没有可选项</span>';
+      opts.querySelectorAll('.guide-chip').forEach(b => b.onclick = () => {
+        const t = b.dataset.token;
+        let arr = (g.picks[st.key] || (st.key === 'neg' ? st.items.slice() : [])).slice();
+        if (arr.includes(t)) arr = arr.filter(x => x !== t);
+        else {
+          if (st.key === 'subject' && (t === '__free__' || t.startsWith('__card__:'))) {
+            arr = [t];
+            guideSyncCardExtras(t.startsWith('__card__:') ? t.slice(9) : '');
+          } else if (st.key === 'subject') {
+            arr = arr.filter(x => x !== '__free__' && !x.startsWith('__card__:')).slice(-(st.multi - 1)).concat([t]);
+          } else if (st.key === 'comp' && t.startsWith('__ratio__:')) {
+            arr = arr.filter(x => !x.startsWith('__ratio__:')).slice(-(st.multi - 1)).concat([t]);
+          } else {
+            if (st.multi === 1) arr = [t];
+            else if (arr.length >= st.multi) arr.shift();
+            arr.push(t);
           }
-        } else {
-          if (st.multi === 1) arr = [t];
-          else if (arr.length >= st.multi) arr.shift();
-          arr.push(t);
         }
-      }
-      if (st.fixed) arr = arr.length ? arr : st.items.slice();
-      g.picks[st.key] = arr;
-      renderGuide();
-    });
+        if (st.fixed) arr = arr.length ? arr : st.items.slice();
+        g.picks[st.key] = arr;
+        renderGuide();
+      });
+    }
   }
 
   const picked = document.querySelector('#guide-picked');
-  if (picked) picked.innerHTML = chosen.length ? chosen.map(t => '<span class="chip on">' + esc(_guideMeta(t, st.key).label) + '</span>').join('') : '<span class="hint">还没选</span>';
+  if (picked) {
+    if (st.key === 'artist') {
+      const tags = guideLoraSummaryTags();
+      picked.innerHTML = tags.length ? tags.map(t => '<span class="chip on">' + esc(t) + '</span>').join('') : '<span class="hint">纯底模（不挂 LoRA）</span>';
+    } else {
+      picked.innerHTML = chosen.length ? chosen.map(t => '<span class="chip on">' + esc(_guideMeta(t, st.key).label) + '</span>').join('') : '<span class="hint">还没选</span>';
+    }
+  }
 
   const prev = document.querySelector('#guide-prev');
   const next = document.querySelector('#guide-next');
@@ -5919,10 +6183,17 @@ function renderGuide() {
         (s.key === 'neg' ? negTokens : posTokens).push(t);
       });
     });
-    if (!posTokens.length) { pre.textContent = '选几块试试…'; renderGuidePalette(); scrollGuidePaletteTo(st); return; }
+    const loraSummary = guideLoraSummaryTags().join(' | ');
+    if (!posTokens.length) {
+      pre.textContent = loraSummary ? ('[LoRA] ' + loraSummary + '\n（选几块积木查看展开预览…）') : '选几块试试…';
+      renderGuidePalette(); scrollGuidePaletteTo(st); return;
+    }
     api('/api/expand', { method:'POST', body: JSON.stringify({
       positive: posTokens.map(t => ({ token: t })), negative: negTokens.map(t => ({ token: t })) }) })
-      .then(r => { pre.textContent = (r.positive || '') + (negTokens.length ? '\n\n[负向] ' + (r.negative || '') : ''); })
+      .then(r => {
+        pre.textContent = (loraSummary ? ('[LoRA] ' + loraSummary + '\n\n') : '') +
+          (r.positive || '') + (negTokens.length ? '\n\n[负向] ' + (r.negative || '') : '');
+      })
       .catch(() => { pre.textContent = '（预览失败）'; });
   }
   renderGuidePalette();
@@ -6130,8 +6401,10 @@ function guideApply() {
   pushHistory();
   const steps = guideSteps();
   const g = S.guide || { picks: {} };
-  const mode = guideModeValue();
-  const wantCoop = mode === 'coop';
+  const mInfo = guideModeInfo();
+  const wantCoop = mInfo.mode === 'coop';
+  const wantPipe = mInfo.pipeline || 'the_final';
+  const gl = guideEnsureLora();
   let added = 0;
 
   // 若正从合作模式切回常规直出，先退出合作再拼装，防止 coopSyncLoras(false) 用旧快照覆盖新 LoRA
@@ -6143,9 +6416,9 @@ function guideApply() {
   const cardToken = subjPicks.find(t => t.startsWith('__card__:'));
   const wantFree = subjPicks.includes('__free__');
   const ratioPick = (g.picks['comp'] || []).find(t => t.startsWith('__ratio__:'));
-  const artistPicks = (g.picks['artist'] || []).filter(x => x && x !== '__none__');
-  const envLoraPick = artistPicks.find(x => typeof isEnvLora === 'function' && isEnvLora(x));
-  const charLoraPick = artistPicks.find(x => !(typeof isEnvLora === 'function' && isEnvLora(x)));
+  const envLoraPick = wantCoop ? (gl.env || '') : '';
+  const charLoraPick = gl.char || '';
+  const extraLoraPicks = (gl.extras || []).filter(x => x && x.name);
 
   const prevRouting = S._coopRouting;
   S._coopRouting = false;
@@ -6166,14 +6439,17 @@ function guideApply() {
     // 角色卡 / 自由发挥 / 公开身份处理
     const cardSel = $('#card-sel');
     const idSel = $('#identity-strength');
+    S.loras = [];
     if (cardToken) {
       const cname = cardToken.slice(9);
       const card = (S.cards || []).find(c => c.name === cname);
       if (cardSel) cardSel.value = cname;
       if (card) {
-        S.loras = (S.loras || []).filter(l => loraCat(l.name) !== '角色').concat((card.loras || []).map(l => ({ name: l.name, weight: Number(l.weight) || 1 })));
-        const lvl = idSel ? Number(idSel.value) : 0.5;
-        if (lvl >= 1) {
+        if (!extraLoraPicks.length && Array.isArray(card.loras)) {
+          card.loras.forEach(l => { if (l && l.name) S.loras.push({ name: l.name, weight: Number(l.weight) || 0.65 }); });
+        }
+        const lvl = idSel ? Number(idSel.value) : 1;
+        if (lvl >= 1 || wantCoop) {
           (card.tokens || []).map(resolveToken).forEach(tok => { if (!S.pos.some(x => x.token === tok)) { S.pos.push({ id: uid(), token: tok, text: '', weight: 1, enabled: true, cardIdentity: true }); added++; } });
         } else if (lvl > 0) {
           const weakTok = cardWeakToken(card);
@@ -6193,13 +6469,18 @@ function guideApply() {
       }
     } else {
       if (cardSel) cardSel.value = '';
-      S.loras = (S.loras || []).filter(l => loraCat(l.name) !== '角色');
       if (wantFree) {
         if (idSel) idSel.value = '0';
         S.pos.push({ id: uid(), token: '', text: S.gender === 'm' ? TEXT_ID_MIN_MALE : TEXT_ID_MIN, weight: 1, enabled: true, identityMin: true });
         added++;
       }
     }
+    extraLoraPicks.forEach(l => {
+      if (!S.loras.some(x => x.name === l.name)) {
+        S.loras.push({ name: l.name, weight: Number(l.weight) || 0.65 });
+        added++;
+      }
+    });
 
     posTokens.forEach(t => {
       if (S.pos.some(x => x.token === t)) return;
@@ -6219,7 +6500,13 @@ function guideApply() {
 
     const slSel = $('#style-lora');
     if (slSel) slSel.value = charLoraPick || '';
-    if (typeof applyStyleLora === 'function') applyStyleLora(charLoraPick || '');
+    if (!wantCoop && typeof applyStyleLora === 'function') {
+      applyStyleLora(charLoraPick || '');
+      if (charLoraPick && gl.charW != null) {
+        const hit = (S.loras || []).find(l => l.name === charLoraPick);
+        if (hit) hit.weight = Number(gl.charW);
+      }
+    }
     if (charLoraPick) added++;
   } finally {
     S._coopRouting = prevRouting;
@@ -6228,27 +6515,41 @@ function guideApply() {
   if (wantCoop) {
     if (!S.coopOn && typeof coopToggle === 'function') coopToggle();
     else if (typeof coopSplit === 'function') { coopSplit(); renderCoopLanes(); coopBind(); }
+    if (typeof window.CoopPipe === 'object' && typeof window.CoopPipe.set === 'function') {
+      window.CoopPipe.set(wantPipe);
+    } else if ($('#coop-b-variant')) {
+      $('#coop-b-variant').value = wantPipe;
+    }
     if (ratioPick) {
       const rSel = $('#coop-ratio');
       if (rSel) rSel.value = ratioPick.slice(10);
     }
+    if (typeof coopFillLoras === 'function') coopFillLoras();
     const envSel = document.querySelector('#coop-slora-row #coop-slora') || $('#coop-slora');
-    if (envLoraPick && envSel) {
+    if (envSel) {
       envSel.value = envLoraPick;
-      envSel.dispatchEvent(new Event('change'));
-      added++;
+      if (envLoraPick) added++;
     }
+    const ewEl = $('#coop-env-w');
+    if (ewEl && gl.envW != null) {
+      ewEl.value = Number(gl.envW).toFixed(2);
+      ewEl.dataset.manual = '1';
+    }
+    const slSel2 = $('#style-lora');
+    if (slSel2) slSel2.value = charLoraPick;
     const cwEl = $('#coop-char-w');
-    if (cwEl && charLoraPick && typeof coopLoraDefaultWeight === 'function') {
-      cwEl.value = coopLoraDefaultWeight(charLoraPick, 'char').toFixed(2);
-      delete cwEl.dataset.manual;
+    if (cwEl && gl.charW != null) {
+      cwEl.value = Number(gl.charW).toFixed(2);
+      cwEl.dataset.manual = '1';
     }
+    if (typeof coopSyncLoras === 'function') coopSyncLoras(true);
+    renderCoopLanes(); coopBind();
   } else {
     renderLanes();
   }
   if (typeof renderLoras === 'function') renderLoras();
   expandPreview();
-  toast('向导（' + (wantCoop ? '合作重映' : '常规直出') + '）已填入 ' + added + ' 项到工作台');
+  toast('向导（' + (wantCoop ? ('合作重映 · ' + coopPipeLabel(wantPipe)) : '常规直出') + '）已填入 ' + added + ' 项与 LoRA 到工作台');
 }
 
 /* ---------- 事件绑定 ---------- */
@@ -6305,14 +6606,35 @@ function bindUI() {
     $('#combo-save-btn').onclick = () => {
       const name = (comboName.value || '').trim();
       if (!name) return toast('给组合起个名字');
-      const toks = S.pos.concat(S.neg).map(b => b.token).filter(Boolean);
-      if (!toks.length) return toast('画布还是空的');
+      let toks, item;
+      if (S.coopOn) {
+        const c = coopEnsure();
+        toks = ['commonPos', 'envPos', 'chrPos', 'commonNeg', 'chrNeg']
+          .flatMap(k => (c[k] || []).map(b => b.token)).filter(Boolean);
+        if (!toks.length) return toast('重映工作台还是空的');
+        const envSel = document.querySelector('#coop-slora-row #coop-slora') || $('#coop-slora');
+        const charSel = $('#style-lora');
+        const sceneL = envSel ? envSel.value : '';
+        const charL = charSel ? charSel.value : '';
+        const extraL = (S.loras || []).filter(l => l && l.name && !l.coop && l.name !== sceneL && l.name !== charL)
+          .map(l => ({ name: l.name, weight: Number(l.weight) || 0.65 }));
+        item = {
+          name, coop: true, pipeline: (typeof coopPipelineNow === 'function' ? coopPipelineNow() : 'the_final'),
+          scene_lora: sceneL, envW: Number(($('#coop-env-w') || {}).value || 1.0),
+          char_lora: charL, charW: Number(($('#coop-char-w') || {}).value || 0.65),
+          extra_loras: extraL, tokens: Array.from(new Set(toks))
+        };
+      } else {
+        toks = S.pos.concat(S.neg).map(b => b.token).filter(Boolean);
+        if (!toks.length) return toast('画布还是空的');
+        item = { name, tokens: Array.from(new Set(toks)) };
+      }
       const list = userCombos().filter(c => c.name !== name);
-      list.push({ name: name, tokens: Array.from(new Set(toks)) });
+      list.push(item);
       saveUserCombos(list);
       comboForm.hidden = true;
       renderCombos();
-      toast('已保存组合「' + name + '」（' + toks.length + ' 块）');
+      toast('已保存' + (S.coopOn ? '重映' : '') + '组合「' + name + '」（' + item.tokens.length + ' 块）');
     };
   }
   const showNeg = $('#pal-show-neg');

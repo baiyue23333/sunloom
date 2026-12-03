@@ -6,7 +6,7 @@ const HEAVY_STYLE_LORAS = /^(style_lora_c|artist_lora_b_v4|artist_lora_c_v2|arti
 function isHeavyStyleLora(name) { return HEAVY_STYLE_LORAS.test(String(name || '')); }
 
 const LORA_NOTES = [
-  ['@style_lora_b', 'anima · 弱3D（搭 @style_lora_b）'],
+  ['@style_lora_b', 'anima · 弱3D（环境/人物通用，搭 @style_lora_b）'],
   ['style_lora_a', 'anima · 画风增强（搭 @painterly cine）'],
   ['local_char_lora_h2', '角色身份 h2'],
   ['local_char_lora_h4', '角色身份 h4'],
@@ -86,6 +86,33 @@ function isEnvLora(name) {
   return pats.some(p => new RegExp(p, 'i').test(n));
 }
 
+function isDualArtistLora(name) {
+  const n = String(name || '');
+  const roles = (typeof S !== 'undefined' && S.loraRoles) || {};
+  if ((roles.dual_artist_names || []).includes(n)) return true;
+  return /style_lora_b/i.test(n);
+}
+
+function isCharArtistLora(name) {
+  const n = String(name || '');
+  if (!n) return false;
+  if (isDualArtistLora(n) || /style_lora_a/i.test(n)) return true;
+  return loraRole(n) === 'artist';
+}
+
+function charBlendStyleOf(name) {
+  const n = String(name || '');
+  const cb = ((typeof S !== 'undefined' && S.loraRoles) || {}).char_blend || {};
+  const names = cb.names || {};
+  if (names[n]) return names[n];
+  const low = n.toLowerCase();
+  const pats = cb.patterns || {};
+  for (const st of Object.keys(pats)) {
+    if ((pats[st] || []).some(p => low.includes(String(p).toLowerCase()))) return st;
+  }
+  return cb.default || 'anime';
+}
+
 function loraCompatible(name) {
   if (typeof S !== 'undefined' && S._anyBase) return true;
   const sel = (typeof $ === 'function') ? $('#p-model') : null;
@@ -97,15 +124,15 @@ function loraCompatible(name) {
 function loraOptionsHtml(sel) {
   const wantEnv = !!S._envOnly;
   const anyBase = !!S._anyBase;
-  const artistOnly = !!(S._artistOnly);   // 人物画师下拉：只要画师类
+  const artistOnly = !!(S._artistOnly);   // 人物画师下拉：画师类 + 双栖画师(@style_lora_b) + style_lora_a
   const generic = !wantEnv && !anyBase && !artistOnly;   // 普通 LoRA 行：全部列出
   const allow = ['artist', 'env'];
   const groups = {};
   for (const f of S.loraFiles) {
     // style_lora_a 的 role 是 tool（画风增强），但它是常用画师位选项，合作模式里也必须能选到
     if (!generic && allow.indexOf(loraRole(f)) < 0 && !/style_lora_a/i.test(f)) continue;
-    // 人物画师下拉只留 role=artist（排除 环境/工具/身份/加速/动作）
-    if (artistOnly && loraRole(f) !== 'artist' && !/style_lora_a/i.test(f)) continue;
+    // 人物画师下拉留 role=artist、双栖画师（如 @style_lora_b）与 style_lora_a
+    if (artistOnly && !isCharArtistLora(f)) continue;
     // 不论哪种模式，都按当前底模过滤；正在用的那个值例外，避免显示为空
     if (typeof loraCompatible === 'function' && !loraCompatible(f) && f !== sel) continue;
     if (/skin_lora/i.test(f) && f !== sel) continue;
@@ -179,7 +206,7 @@ function isFlatProneArtist(name) {
 
 const LORA_DATA_ROLE_LABEL = {
   'painterly':      ['环境厚涂', 'env',    '0.50 偏写实硬朗；0.70 建筑清晰兼顾笔触；1.00 水面略糊'],
-  '@style_lora_b': ['环境弱3D', 'env',    '需 @style_lora_b；1.00 合作环境质感稳，1.30 暗部偏浓'],
+  '@style_lora_b': ['环境/人物弱3D', 'env', '需 @style_lora_b；1.00 合作环境与人物皆可用，1.30 暗部偏浓'],
   'BlueArchive':    ['蔚蓝清亮', 'artist', '0.85 线条与肤色最通透；1.20 明显起雾发灰'],
   'Lucent':         ['柔光通透', 'artist', '0.75-0.80 柔光恰当；1.00+ 易过曝（缺人物词易出草稿）'],
   'artist_lora_b':         ['厚涂浓色', 'artist', '0.90 发丝光影饱满；1.15 暗部偏硬（修正旧值 0.31）'],
@@ -236,6 +263,11 @@ function showLoraDataModal() {
     const isCur = (name === curChar || name === curEnv);
     const noteTxt = rec.note || roleMeta[2] || loraNote(name) || '—';
     const coopPrefix = roleCls === 'env' ? 'env ' : 'char ';
+    const isDual = isDualArtistLora(name);
+    const applyBtns = isDual
+      ? '<button type="button" class="ghost lora-data-apply" data-lora-apply="' + _escLoraHtml(name) + '" data-role="env">作环境</button> '
+        + '<button type="button" class="ghost lora-data-apply" data-lora-apply="' + _escLoraHtml(name) + '" data-role="artist">作人物</button>'
+      : '<button type="button" class="ghost lora-data-apply" data-lora-apply="' + _escLoraHtml(name) + '" data-role="' + roleCls + '">应用</button>';
     return '<tr class="' + (isCur ? 'cur' : '') + '">'
       + '<td><b>' + _escLoraHtml(shortLoraName(name)) + '</b><div class="hint" style="font-size:10.5px">' + _escLoraHtml(name) + '</div></td>'
       + '<td><span class="tag ' + roleCls + '">' + _escLoraHtml(roleTxt) + '</span></td>'
@@ -244,7 +276,7 @@ function showLoraDataModal() {
       + '<td class="num">' + coopPrefix + coopW.toFixed(2) + '</td>'
       + '<td class="warn-num">' + Number(lim).toFixed(2) + '</td>'
       + '<td class="note">' + _escLoraHtml(noteTxt) + '</td>'
-      + '<td><button type="button" class="ghost lora-data-apply" data-lora-apply="' + _escLoraHtml(name) + '" data-role="' + roleCls + '">应用</button></td>'
+      + '<td>' + applyBtns + '</td>'
       + '</tr>';
   }).join('');
 

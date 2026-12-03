@@ -11,6 +11,9 @@
   "@style_lora_b_anima_ver20.safetensors",
   "anima-base-1-env_lora_a.safetensors"
  ],
+ "dual_artist_names": [
+  "@style_lora_b_anima_ver20.safetensors"
+ ],
  "char_blend": {
   "default": "anime",
   "profiles": {
@@ -42,7 +45,8 @@
    "style_lora_d.safetensors": "cel",
    "style_lora_a5E585B6E4B889.YDAV.safetensors": "anime",
    "style_lora_c  Anima Style LoRA_Bstyle_v1_anima_sun.safetensors": "painterly",
-   "anima-base-1-env_lora_a.safetensors": "painterly"
+   "anima-base-1-env_lora_a.safetensors": "painterly",
+   "@style_lora_b_anima_ver20.safetensors": "painterly"
   }
  }
 }
